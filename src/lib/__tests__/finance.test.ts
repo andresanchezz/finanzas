@@ -205,6 +205,62 @@ describe('finance math & strict currency separation', () => {
     expect(usdStats.income).toBe(100);
   });
 
+  it('tracks free USD bonuses at $0 cost to lower effective rate and track real COP cost of USD spending', () => {
+    const arq = makeAccount({
+      id: 'arq',
+      name: 'ARQ',
+      currency: 'USD',
+      initialBalance: 0,
+      initialExchangeRate: null,
+    });
+    const txs: Transaction[] = [
+      // Bought 1000 USD at 3150 -> 3.150.000 COP
+      makeTx({
+        id: 'buy1',
+        type: 'income',
+        accountId: 'arq',
+        currency: 'USD',
+        date: '2026-07-30',
+        amount: 1000,
+        exchangeRate: 3150,
+        amountCop: 3_150_000,
+      }),
+      // Free 50 USD reward at $0 COP cost -> total 1050 USD, effective rate = 3.150.000 / 1050 = 3.000 COP/USD
+      makeTx({
+        id: 'rew1',
+        type: 'income',
+        accountId: 'arq',
+        currency: 'USD',
+        date: '2026-08-08',
+        amount: 50,
+        exchangeRate: 0,
+        amountCop: 0,
+      }),
+      // Spend 100 USD (market rate 3386.60, but real cost basis = 100 * 3000 = 300.000 COP)
+      makeTx({
+        id: 'sp1',
+        type: 'expense',
+        accountId: 'arq',
+        currency: 'USD',
+        date: '2026-11-28',
+        amount: 100,
+        exchangeRate: 3386.6,
+        amountCop: 338_660,
+      }),
+    ];
+
+    const basis = computeUsdStagedBasis(arq, txs);
+    expect(basis.usdBalance).toBe(950);
+    expect(basis.purchasedUsd).toBe(1000);
+    expect(basis.purchaseAvgRate).toBe(3150);
+    expect(basis.freeUsd).toBe(50);
+    expect(basis.weightedAvgRate).toBe(3000);
+    expect(basis.copBasis).toBe(2_850_000);
+    expect(basis.totalSpentUsd).toBe(100);
+    expect(basis.totalSpentCostCop).toBe(300_000);
+    expect(basis.totalSpentMarketCop).toBe(338_660);
+  });
+
   it('keeps COP and USD period analytics 100% separate and excludes transfers', () => {
     const categories: Category[] = [
       {

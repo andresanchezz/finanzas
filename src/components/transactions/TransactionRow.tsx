@@ -106,8 +106,12 @@ export const TransactionRow: React.FC<TransactionRowProps> = ({
     secondaryText = isIncomingTransfer
       ? `${formatMoney(tx.amount, srcAccount.currency)}${rateSuffix}`
       : `${formatMoney(tx.destinationAmount ?? tx.amount, dstAccount.currency)}${rateSuffix}`;
-  } else if (displayCurrency === 'USD' && tx.exchangeRate) {
-    secondaryText = `${formatMoney(tx.amountCop, 'COP')} · @ ${formatRate(tx.exchangeRate)}`;
+  } else if (displayCurrency === 'USD') {
+    if (tx.type === 'income' && tx.amountCop === 0 && (tx.exchangeRate === 0 || tx.exchangeRate === null)) {
+      secondaryText = 'Gratis · costo $ 0';
+    } else if (tx.exchangeRate && tx.exchangeRate > 0) {
+      secondaryText = `${formatMoney(tx.amountCop, 'COP')} · @ ${formatRate(tx.exchangeRate)}`;
+    }
   }
 
   return (

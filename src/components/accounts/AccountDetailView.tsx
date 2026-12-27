@@ -222,13 +222,70 @@ export const AccountDetailView: React.FC<AccountDetailViewProps> = ({
             className="mono"
             style={{ fontSize: 13, marginTop: 5, color: 'rgba(255,255,255,0.88)' }}
           >
-            {formatMoney(usdBasis.copBasis, 'COP')}
+            Costo real: {formatMoney(usdBasis.copBasis, 'COP')}
             {usdBasis.weightedAvgRate
-              ? ` · tasa prom. ${formatRate(usdBasis.weightedAvgRate)}`
+              ? ` · tasa efectiva ${formatRate(usdBasis.weightedAvgRate)}`
               : ''}
           </div>
         )}
       </section>
+
+      {/* USD Cost vs Spending Breakdown (1 datum per row) */}
+      {isUsd && usdBasis && (usdBasis.purchasedUsd > 0 || usdBasis.freeUsd > 0 || usdBasis.totalSpentUsd > 0) && (
+        <section className="kv-list" aria-label="Resumen de tasa y gastos en dólares">
+          {usdBasis.purchaseAvgRate !== null && (
+            <div className="kv-row">
+              <span className="kv-label">Tasa promedio compra</span>
+              <div className="kv-value-col">
+                <div className="kv-value amount" style={{ fontSize: 15 }}>
+                  {formatRate(usdBasis.purchaseAvgRate)}
+                </div>
+                <div className="kv-sub text-muted mono">
+                  {formatMoney(usdBasis.purchasedUsd, 'USD')} comprados
+                </div>
+              </div>
+            </div>
+          )}
+
+          {usdBasis.freeUsd > 0 && (
+            <div className="kv-row">
+              <span className="kv-label">Dólares gratis ($ 0)</span>
+              <div className="kv-value-col">
+                <div className="kv-value amount text-income" style={{ fontSize: 15 }}>
+                  +{formatMoney(usdBasis.freeUsd, 'USD')}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {usdBasis.weightedAvgRate !== null && usdBasis.freeUsd > 0 && (
+            <div className="kv-row">
+              <span className="kv-label">Tasa efectiva real</span>
+              <div className="kv-value-col">
+                <div className="kv-value amount" style={{ fontSize: 15 }}>
+                  {formatRate(usdBasis.weightedAvgRate)}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {usdBasis.totalSpentUsd > 0 && (
+            <div className="kv-row">
+              <span className="kv-label">Total gastado en USD</span>
+              <div className="kv-value-col">
+                <div className="kv-value amount text-expense" style={{ fontSize: 15 }}>
+                  -{formatMoney(usdBasis.totalSpentUsd, 'USD')}
+                </div>
+                {usdBasis.totalSpentCostCop > 0 && (
+                  <div className="kv-sub text-muted mono">
+                    Costo real {formatMoney(usdBasis.totalSpentCostCop, 'COP')}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Period selector & Income/Expense summary */}
       <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>

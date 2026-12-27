@@ -78,6 +78,7 @@ export const TransactionFormModal: React.FC<TransactionFormModalProps> = ({
   const [date, setDate] = useState(todayIso());
   const [amountRaw, setAmountRaw] = useState('');
   const [rateRaw, setRateRaw] = useState('');
+  const [isFreeUsdIncome, setIsFreeUsdIncome] = useState(false);
   const [customDestRaw, setCustomDestRaw] = useState('');
 
   // Automatic rule controls
@@ -141,8 +142,16 @@ export const TransactionFormModal: React.FC<TransactionFormModalProps> = ({
       setDescription(tx.description);
       setDate(tx.date);
       setAmountRaw(formatInputInitial(tx.amount, tx.currency));
+      const wasFreeUsd =
+        tx.type === 'income' &&
+        tx.currency === 'USD' &&
+        tx.amountCop === 0 &&
+        (tx.exchangeRate === 0 || tx.exchangeRate === null);
+      setIsFreeUsdIncome(wasFreeUsd);
       setRateRaw(
-        tx.exchangeRate ? formatInputInitial(tx.exchangeRate, 'COP') : '',
+        !wasFreeUsd && tx.exchangeRate && tx.exchangeRate > 0
+          ? formatInputInitial(tx.exchangeRate, 'COP')
+          : '',
       );
       setCustomDestRaw(
         isCross && dstAcc && tx.destinationAmount !== null
@@ -173,8 +182,16 @@ export const TransactionFormModal: React.FC<TransactionFormModalProps> = ({
       setDescription(r.description);
       setDate(r.nextRunDate);
       setAmountRaw(formatInputInitial(r.amount, r.currency));
+      const wasFreeUsd =
+        r.type === 'income' &&
+        r.currency === 'USD' &&
+        r.amountCop === 0 &&
+        (r.exchangeRate === 0 || r.exchangeRate === null);
+      setIsFreeUsdIncome(wasFreeUsd);
       setRateRaw(
-        r.exchangeRate ? formatInputInitial(r.exchangeRate, 'COP') : '',
+        !wasFreeUsd && r.exchangeRate && r.exchangeRate > 0
+          ? formatInputInitial(r.exchangeRate, 'COP')
+          : '',
       );
       setCustomDestRaw(
         isCross && dstAcc && r.destinationAmount !== null
@@ -202,6 +219,7 @@ export const TransactionFormModal: React.FC<TransactionFormModalProps> = ({
           )
         : '',
     );
+    setIsFreeUsdIncome(false);
     setRateRaw(defaultRate);
     setCustomDestRaw('');
     setIsAutomatic(Boolean(preset?.startAsAutomatic));
@@ -226,10 +244,12 @@ export const TransactionFormModal: React.FC<TransactionFormModalProps> = ({
   );
 
   const isSourceUsd = sourceAccount?.currency === 'USD';
+  const canBeFreeUsdIncome = isSourceUsd && type === 'income';
+  const effectiveFreeUsd = canBeFreeUsdIncome && isFreeUsdIncome;
   const isCrossCurrencyTransfer =
     type === 'transfer' &&
     Boolean(sourceAccount && destAccount && sourceAccount.currency !== destAccount.currency);
-  const needsUsdRate = isSourceUsd || isCrossCurrencyTransfer;
+  const needsUsdRate = (isSourceUsd && !effectiveFreeUsd) || isCrossCurrencyTransfer;
 
   const parsedAmount = parseAmountInput(amountRaw, isSourceUsd);
   const parsedRate = parseAmountInput(rateRaw, false);
@@ -349,9 +369,14 @@ export const TransactionFormModal: React.FC<TransactionFormModalProps> = ({
       throw new Error('El monto debe ser mayor a cero.');
     }
 
-    const exchangeRate: number | null = needsUsdRate ? parsedRate : null;
-    let amountCop =
-      sourceAccount.currency === 'USD'
+    const exchangeRate: number | null = effectiveFreeUsd
+      ? 0
+      : needsUsdRate
+        ? parsedRate
+        : null;
+    let amountCop = effectiveFreeUsd
+      ? 0
+      : sourceAccount.currency === 'USD'
         ? roundMoney(nativeAmount * parsedRate, 'COP')
         : roundMoney(nativeAmount, 'COP');
     let destinationAmount: number | null = null;
@@ -703,6 +728,19 @@ export const TransactionFormModal: React.FC<TransactionFormModalProps> = ({
                 ))}
               </select>
             </div>
+          )}
+
+          {/* Optional toggle for free USD rewards/cashback/bonuses ($ 0 COP cost) */}
+          {canBeFreeUsdIncome && (
+            <ToggleRow
+              title="Gratis / Bono (costo $ 0)"
+              description="Suma dólares sin sumar costo en pesos, bajando tu tasa efectiva real."
+              checked={isFreeUsdIncome}
+              onChange={(checked) => {
+                setIsFreeUsdIncome(checked);
+                if (checked) setRateRaw('');
+              }}
+            />
           )}
 
           {/* Exchange rate for USD movements and COP <-> USD transfers */}

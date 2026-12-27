@@ -108,11 +108,18 @@ export interface UsdStagedBasis {
   usdBalance: number;
   copBasis: number;
   weightedAvgRate: number | null;
+  purchasedUsd: number;
+  purchasedCop: number;
+  purchaseAvgRate: number | null;
+  freeUsd: number;
+  totalSpentUsd: number;
+  totalSpentCostCop: number;
+  totalSpentMarketCop: number;
 }
 
 /**
- * Computes the staged historical COP value and weighted average entry rate
- * for a USD account using its creation rate and each subsequent deposit/transfer rate.
+ * Computes the staged historical COP value, purchase avg rate, free USD bonus impact,
+ * effective weighted average entry rate, and real COP cost of USD spending.
  */
 export function computeUsdStagedBasis(
   account: Account,
@@ -120,14 +127,33 @@ export function computeUsdStagedBasis(
 ): UsdStagedBasis {
   if (account.currency !== 'USD') {
     const bal = computeAccountBalance(account, transactions);
-    return { usdBalance: bal, copBasis: roundMoney(bal, 'COP'), weightedAvgRate: null };
+    return {
+      usdBalance: bal,
+      copBasis: roundMoney(bal, 'COP'),
+      weightedAvgRate: null,
+      purchasedUsd: 0,
+      purchasedCop: 0,
+      purchaseAvgRate: null,
+      freeUsd: 0,
+      totalSpentUsd: 0,
+      totalSpentCostCop: 0,
+      totalSpentMarketCop: 0,
+    };
   }
 
   let usdBalance = account.initialBalance;
-  let copBasis =
-    account.initialExchangeRate && account.initialExchangeRate > 0
-      ? account.initialBalance * account.initialExchangeRate
-      : 0;
+  const initHasRate =
+    account.initialExchangeRate !== null && account.initialExchangeRate > 0;
+  let copBasis = initHasRate
+    ? account.initialBalance * account.initialExchangeRate!
+    : 0;
+  let purchasedUsd = account.initialBalance > 0 && initHasRate ? account.initialBalance : 0;
+  let purchasedCop = account.initialBalance > 0 && initHasRate ? copBasis : 0;
+  let freeUsd =
+    account.initialBalance > 0 && !initHasRate ? account.initialBalance : 0;
+  let totalSpentUsd = 0;
+  let totalSpentCostCop = 0;
+  let totalSpentMarketCop = 0;
 
   const chronological = transactions
     .filter(
@@ -151,12 +177,24 @@ export function computeUsdStagedBasis(
     if (isIn) {
       const inUsd =
         tx.type === 'transfer' ? (tx.destinationAmount ?? tx.amount) : tx.amount;
-      const inCop =
-        tx.amountCop > 0
+      const isFreeBonus =
+        tx.type === 'income' &&
+        tx.amountCop === 0 &&
+        (tx.exchangeRate === 0 || tx.exchangeRate === null);
+      const inCop = isFreeBonus
+        ? 0
+        : tx.amountCop > 0
           ? tx.amountCop
-          : tx.exchangeRate
+          : tx.exchangeRate && tx.exchangeRate > 0
             ? inUsd * tx.exchangeRate
             : 0;
+
+      if (isFreeBonus) {
+        freeUsd += inUsd;
+      } else if (inCop > 0) {
+        purchasedUsd += inUsd;
+        purchasedCop += inCop;
+      }
 
       if (usdBalance < 0) {
         const debtUsd = -usdBalance;
@@ -173,25 +211,37 @@ export function computeUsdStagedBasis(
       }
     } else if (isOut) {
       const outUsd = tx.amount;
-      const outCop =
+      const outMarketCop =
         tx.amountCop > 0
           ? tx.amountCop
-          : tx.exchangeRate
+          : tx.exchangeRate && tx.exchangeRate > 0
             ? outUsd * tx.exchangeRate
             : 0;
 
+      let realizedCostCop = outMarketCop;
+
       if (usdBalance > 0) {
         if (outUsd <= usdBalance) {
-          copBasis -= (copBasis / usdBalance) * outUsd;
+          realizedCostCop = (copBasis / usdBalance) * outUsd;
+          copBasis -= realizedCostCop;
           usdBalance -= outUsd;
         } else {
+          const coveredCost = copBasis;
           const extraDebtUsd = outUsd - usdBalance;
+          const extraCost = outMarketCop * (extraDebtUsd / outUsd);
+          realizedCostCop = coveredCost + extraCost;
           usdBalance = -extraDebtUsd;
-          copBasis = -(outCop * (extraDebtUsd / outUsd));
+          copBasis = -extraCost;
         }
       } else {
         usdBalance -= outUsd;
-        copBasis -= outCop;
+        copBasis -= outMarketCop;
+      }
+
+      if (tx.type === 'expense') {
+        totalSpentUsd += outUsd;
+        totalSpentCostCop += realizedCostCop;
+        totalSpentMarketCop += outMarketCop;
       }
     }
   }
@@ -201,14 +251,25 @@ export function computeUsdStagedBasis(
   const avgRate =
     Math.abs(roundedUsd) >= 0.01 && roundedCop !== 0
       ? roundMoney(Math.abs(roundedCop / roundedUsd), 'COP')
-      : account.initialExchangeRate
+      : account.initialExchangeRate && account.initialExchangeRate > 0
         ? roundMoney(account.initialExchangeRate, 'COP')
         : null;
+  const purchaseAvgRate =
+    purchasedUsd >= 0.01 && purchasedCop > 0
+      ? roundMoney(purchasedCop / purchasedUsd, 'COP')
+      : null;
 
   return {
     usdBalance: roundedUsd,
     copBasis: roundedCop,
     weightedAvgRate: avgRate,
+    purchasedUsd: roundMoney(purchasedUsd, 'USD'),
+    purchasedCop: roundMoney(purchasedCop, 'COP'),
+    purchaseAvgRate,
+    freeUsd: roundMoney(freeUsd, 'USD'),
+    totalSpentUsd: roundMoney(totalSpentUsd, 'USD'),
+    totalSpentCostCop: roundMoney(totalSpentCostCop, 'COP'),
+    totalSpentMarketCop: roundMoney(totalSpentMarketCop, 'COP'),
   };
 }
 

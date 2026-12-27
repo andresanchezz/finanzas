@@ -112,7 +112,7 @@ export const AccountFormModal: React.FC<AccountFormModalProps> = ({
       return;
     }
 
-    if (effectiveCurrency === 'USD' && parsedRate <= 0) {
+    if (effectiveCurrency === 'USD' && parsedInitial > 0 && parsedRate <= 0) {
       setError('Ingresa la tasa del dólar en este momento (COP por 1 USD).');
       return;
     }
@@ -123,7 +123,10 @@ export const AccountFormModal: React.FC<AccountFormModalProps> = ({
           ? -parsedInitial
           : 0
         : parsedInitial;
-    const initialExchangeRate = effectiveCurrency === 'USD' ? parsedRate : null;
+    const initialExchangeRate =
+      effectiveCurrency === 'USD' && parsedInitial > 0 && parsedRate > 0
+        ? parsedRate
+        : null;
 
     setSaving(true);
     try {
@@ -308,8 +311,8 @@ export const AccountFormModal: React.FC<AccountFormModalProps> = ({
           />
         </div>
 
-        {/* Always prompt for exchange rate when creating/editing a USD account */}
-        {currency === 'USD' && (
+        {/* Prompt for exchange rate when creating/editing a USD account with initial balance */}
+        {currency === 'USD' && parsedInitial > 0 && (
           <div
             className="ledger-box"
             style={{
