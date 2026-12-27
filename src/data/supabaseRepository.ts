@@ -126,6 +126,9 @@ function mapDebt(r: Row): Debt {
       date: String(item.date ?? ''),
       note: String(item.note ?? ''),
       createdAt: String(item.createdAt ?? ''),
+      linkedTransactionId: item.linkedTransactionId ? String(item.linkedTransactionId) : null,
+      linkedAccountId: item.linkedAccountId ? String(item.linkedAccountId) : null,
+      linkedAccountName: item.linkedAccountName ? String(item.linkedAccountName) : null,
     }))
     .filter((p) => p.amount > 0);
 

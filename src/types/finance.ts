@@ -107,6 +107,10 @@ export interface DebtPayment {
   date: string;
   note: string;
   createdAt: string;
+  /** Set only when the user explicitly chose to also record this payment in a bank/card */
+  linkedTransactionId?: string | null;
+  linkedAccountId?: string | null;
+  linkedAccountName?: string | null;
 }
 
 export interface Debt {

@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   ChevronDown,
+  ChevronRight,
   ChevronUp,
   Handshake,
   Plus,
@@ -13,13 +14,13 @@ import type { Debt } from '../../types/finance';
 
 interface DebtsSectionProps {
   onAdd: () => void;
-  onSelectDebt: (debt: Debt) => void;
+  onOpenDebt: (debt: Debt) => void;
   onAddPayment: (debt: Debt) => void;
 }
 
 export const DebtsSection: React.FC<DebtsSectionProps> = ({
   onAdd,
-  onSelectDebt,
+  onOpenDebt,
   onAddPayment,
 }) => {
   const { dataset } = useFinance();
@@ -53,7 +54,7 @@ export const DebtsSection: React.FC<DebtsSectionProps> = ({
         <div style={{ display: 'flex', alignItems: 'stretch', width: '100%' }}>
           <button
             type="button"
-            onClick={() => onSelectDebt(debt)}
+            onClick={() => onOpenDebt(debt)}
             style={{
               flex: 1,
               minWidth: 0,
@@ -108,16 +109,22 @@ export const DebtsSection: React.FC<DebtsSectionProps> = ({
               </div>
             </div>
 
-            <div className="tx-right">
-              <div
-                className={`tx-amount amount ${
-                  isOwedToMe ? 'text-income' : 'text-expense'
-                }`}
-              >
-                {isOwedToMe ? '+' : '-'}
-                {formatMoney(debt.settled ? debt.amount : remaining, debt.currency)}
+            <div className="row-gap" style={{ gap: 4, flexShrink: 0 }}>
+              <div className="tx-right">
+                <div
+                  className={`tx-amount amount ${
+                    isOwedToMe ? 'text-income' : 'text-expense'
+                  }`}
+                >
+                  {isOwedToMe ? '+' : '-'}
+                  {formatMoney(debt.settled ? debt.amount : remaining, debt.currency)}
+                </div>
+                {hasPartial && <div className="tx-sub-amount">Pendiente</div>}
               </div>
-              {hasPartial && <div className="tx-sub-amount">Pendiente</div>}
+              <ChevronRight
+                size={15}
+                style={{ color: 'var(--ink-muted)', flexShrink: 0, marginTop: 2 }}
+              />
             </div>
           </button>
 

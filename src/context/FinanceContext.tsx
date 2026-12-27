@@ -108,9 +108,12 @@ interface FinanceContextValue {
   updateCategory: (id: string, patch: Partial<CategoryInput>) => Promise<Category>;
   createSubcategory: (input: SubcategoryInput) => Promise<Subcategory>;
   updateSubcategory: (id: string, patch: Partial<SubcategoryInput>) => Promise<Subcategory>;
-  createTransaction: (input: TransactionInput) => Promise<Transaction>;
+  createTransaction: (
+    input: TransactionInput,
+    options?: { silent?: boolean },
+  ) => Promise<Transaction>;
   updateTransaction: (id: string, patch: Partial<TransactionInput>) => Promise<Transaction>;
-  deleteTransaction: (id: string) => Promise<void>;
+  deleteTransaction: (id: string, options?: { silent?: boolean }) => Promise<void>;
   createRecurringRule: (
     input: RecurringRuleInput,
     runImmediatelyIfDue?: boolean,
@@ -534,7 +537,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   );
 
   const createTransaction = useCallback(
-    async (input: TransactionInput) => {
+    async (input: TransactionInput, options?: { silent?: boolean }) => {
       const r = requireRepo();
       const optimistic: Transaction = {
         ...input,
@@ -546,7 +549,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         ...prev,
         transactions: sortTransactions([optimistic, ...prev.transactions]),
       }));
-      showToast('Movimiento guardado', 'success');
+      if (!options?.silent) showToast('Movimiento guardado', 'success');
 
       try {
         const created = await r.createTransaction(input);
@@ -613,7 +616,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   );
 
   const deleteTransaction = useCallback(
-    async (id: string) => {
+    async (id: string, options?: { silent?: boolean }) => {
       const r = requireRepo();
       const previous = datasetRef.current.transactions.find((t) => t.id === id);
       if (!previous) return;
@@ -622,7 +625,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         ...prev,
         transactions: prev.transactions.filter((t) => t.id !== id),
       }));
-      showToast('Movimiento eliminado');
+      if (!options?.silent) showToast('Movimiento eliminado');
 
       try {
         await r.deleteTransaction(id);

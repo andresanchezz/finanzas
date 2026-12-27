@@ -118,7 +118,16 @@ export function parseBackupJson(rawText: string): FinanceDataset {
           ...debt,
           paidAmount: Number(debt.paidAmount) || 0,
           paymentHistory: Array.isArray(debt.paymentHistory)
-            ? debt.paymentHistory
+            ? debt.paymentHistory.map((p) => ({
+                id: String(p.id ?? ''),
+                amount: Number(p.amount) || 0,
+                date: String(p.date ?? ''),
+                note: String(p.note ?? ''),
+                createdAt: String(p.createdAt ?? ''),
+                linkedTransactionId: p.linkedTransactionId ?? null,
+                linkedAccountId: p.linkedAccountId ?? null,
+                linkedAccountName: p.linkedAccountName ?? null,
+              }))
             : [],
         }))
       : [],

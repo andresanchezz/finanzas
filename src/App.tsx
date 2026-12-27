@@ -5,6 +5,7 @@ import { AccountFormModal } from './components/accounts/AccountFormModal';
 import { AccountsView } from './components/accounts/AccountsView';
 import { AnalyticsView } from './components/analytics/AnalyticsView';
 import { CategoriesView } from './components/categories/CategoriesView';
+import { DebtDetailView } from './components/debts/DebtDetailView';
 import { DebtFormModal } from './components/debts/DebtFormModal';
 import { DebtPaymentModal } from './components/debts/DebtPaymentModal';
 import { BottomNav, type NavTab } from './components/layout/BottomNav';
@@ -35,6 +36,7 @@ const AppWorkspace: React.FC = () => {
 
   const [tab, setTab] = useState<NavTab>('accounts');
   const [selectedAccountId, setSelectedAccountId] = useState<string | null>(null);
+  const [selectedDebtId, setSelectedDebtId] = useState<string | null>(null);
 
   // Account modal state
   const [accountModalOpen, setAccountModalOpen] = useState(false);
@@ -51,6 +53,7 @@ const AppWorkspace: React.FC = () => {
   const [debtModalOpen, setDebtModalOpen] = useState(false);
   const [editingDebt, setEditingDebt] = useState<Debt | null>(null);
   const [paymentDebtId, setPaymentDebtId] = useState<string | null>(null);
+  const [paymentPrefillFull, setPaymentPrefillFull] = useState(false);
 
   const paymentDebt = useMemo(
     () => dataset.debts.find((d) => d.id === paymentDebtId) ?? null,
@@ -60,6 +63,11 @@ const AppWorkspace: React.FC = () => {
   const selectedAccount = useMemo(
     () => dataset.accounts.find((a) => a.id === selectedAccountId) ?? null,
     [dataset.accounts, selectedAccountId],
+  );
+
+  const selectedDebt = useMemo(
+    () => dataset.debts.find((d) => d.id === selectedDebtId) ?? null,
+    [dataset.debts, selectedDebtId],
   );
 
   if (authLoading) {
@@ -112,6 +120,11 @@ const AppWorkspace: React.FC = () => {
     setAccountModalOpen(true);
   };
 
+  const openDebtPayment = (debt: Debt, prefillFull = false) => {
+    setPaymentDebtId(debt.id);
+    setPaymentPrefillFull(prefillFull);
+  };
+
   return (
     <div className="app-shell">
       <main className="app-main">
@@ -129,9 +142,22 @@ const AppWorkspace: React.FC = () => {
               onSelectTransaction={openEditTx}
               onSelectRule={openEditRule}
             />
+          ) : selectedDebt ? (
+            <DebtDetailView
+              debt={selectedDebt}
+              onBack={() => setSelectedDebtId(null)}
+              onEditDebt={(debt) => {
+                setEditingDebt(debt);
+                setDebtModalOpen(true);
+              }}
+              onAddPayment={openDebtPayment}
+            />
           ) : (
             <AccountsView
-              onOpenAccount={(acc) => setSelectedAccountId(acc.id)}
+              onOpenAccount={(acc) => {
+                setSelectedDebtId(null);
+                setSelectedAccountId(acc.id);
+              }}
               onCreateAccount={openNewAccount}
               onCreateAutomatic={() => openNewTx({ startAsAutomatic: true })}
               onEditRule={openEditRule}
@@ -139,11 +165,11 @@ const AppWorkspace: React.FC = () => {
                 setEditingDebt(null);
                 setDebtModalOpen(true);
               }}
-              onEditDebt={(debt) => {
-                setEditingDebt(debt);
-                setDebtModalOpen(true);
+              onOpenDebt={(debt) => {
+                setSelectedAccountId(null);
+                setSelectedDebtId(debt.id);
               }}
-              onAddDebtPayment={(debt) => setPaymentDebtId(debt.id)}
+              onAddDebtPayment={(debt) => openDebtPayment(debt, false)}
             />
           ))}
 
@@ -165,7 +191,8 @@ const AppWorkspace: React.FC = () => {
         activeTab={tab}
         onChangeTab={(next) => {
           setTab(next);
-          if (next !== 'accounts') setSelectedAccountId(null);
+          setSelectedAccountId(null);
+          setSelectedDebtId(null);
         }}
         onQuickAdd={() =>
           openNewTx(selectedAccount ? { accountId: selectedAccount.id } : undefined)
@@ -192,13 +219,18 @@ const AppWorkspace: React.FC = () => {
         open={debtModalOpen}
         editingDebt={editingDebt}
         onClose={() => setDebtModalOpen(false)}
-        onOpenPayment={(debt) => setPaymentDebtId(debt.id)}
+        onOpenPayment={openDebtPayment}
+        onDeleted={() => setSelectedDebtId(null)}
       />
 
       <DebtPaymentModal
         open={Boolean(paymentDebt)}
         debt={paymentDebt}
-        onClose={() => setPaymentDebtId(null)}
+        prefillFull={paymentPrefillFull}
+        onClose={() => {
+          setPaymentDebtId(null);
+          setPaymentPrefillFull(false);
+        }}
       />
     </div>
   );

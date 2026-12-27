@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Plus, RotateCcw, Trash2, X } from 'lucide-react';
+import { Check, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { useFeedback } from '../../context/FeedbackContext';
 import { useFinance } from '../../context/FinanceContext';
-import { formatShortDate, todayIso } from '../../lib/dates';
+import { todayIso } from '../../lib/dates';
 import { getDebtRemaining } from '../../lib/finance';
 import {
   formatInputInitial,
@@ -12,7 +12,7 @@ import {
   parseAmountInput,
   roundMoney,
 } from '../../lib/format';
-import type { Currency, Debt, DebtDirection, DebtPayment } from '../../types/finance';
+import type { Currency, Debt, DebtDirection } from '../../types/finance';
 import { AlertBanner } from '../ui/AlertBanner';
 import { SegmentedControl } from '../ui/Controls';
 import { SheetModal } from '../ui/SheetModal';
@@ -21,7 +21,8 @@ interface DebtFormModalProps {
   open: boolean;
   editingDebt: Debt | null;
   onClose: () => void;
-  onOpenPayment?: (debt: Debt) => void;
+  onOpenPayment?: (debt: Debt, prefillFull?: boolean) => void;
+  onDeleted?: () => void;
 }
 
 export const DebtFormModal: React.FC<DebtFormModalProps> = ({
@@ -29,11 +30,11 @@ export const DebtFormModal: React.FC<DebtFormModalProps> = ({
   editingDebt,
   onClose,
   onOpenPayment,
+  onDeleted,
 }) => {
   const { dataset, createDebt, updateDebt, deleteDebt } = useFinance();
   const { confirm } = useFeedback();
 
-  // Keep live view of the edited debt in case an abono is deleted while open
   const liveDebt = editingDebt
     ? dataset.debts.find((d) => d.id === editingDebt.id) ?? editingDebt
     : null;
@@ -138,64 +139,40 @@ export const DebtFormModal: React.FC<DebtFormModalProps> = ({
     }
   };
 
-  const handleToggleSettled = async () => {
+  const handleReopen = async () => {
     if (!liveDebt) return;
-    const willSettle = !liveDebt.settled;
     const ok = await confirm({
-      title: willSettle ? 'Marcar como saldada' : 'Volver a pendiente',
-      description: willSettle
-        ? `"${liveDebt.person}" pasará a deudas saldadas. No altera el saldo de tus bancos.`
-        : `"${liveDebt.person}" volverá a tus deudas pendientes.`,
-      confirmLabel: willSettle ? 'Saldar' : 'Reactivar',
+      title: 'Volver a pendiente',
+      description: `"${liveDebt.person}" volverá a tus deudas pendientes.`,
+      confirmLabel: 'Reactivar',
     });
     if (!ok) return;
     await updateDebt(liveDebt.id, {
-      settled: willSettle,
-      settledAt: willSettle ? new Date().toISOString() : null,
+      settled: false,
+      settledAt: null,
     });
     onClose();
   };
 
-  const handleDeletePayment = async (payment: DebtPayment) => {
-    if (!liveDebt) return;
-    const ok = await confirm({
-      title: 'Eliminar abono',
-      description: `Se quitará el abono de ${formatMoney(payment.amount, liveDebt.currency)} y se recalculará el saldo pendiente.`,
-      confirmLabel: 'Eliminar abono',
-      tone: 'danger',
-    });
-    if (!ok) return;
-
-    const nextHistory = liveDebt.paymentHistory.filter((p) => p.id !== payment.id);
-    const nextPaid = roundMoney(
-      nextHistory.reduce((acc, p) => acc + p.amount, 0),
-      liveDebt.currency,
-    );
-    const stillSettled = nextPaid >= liveDebt.amount - 0.005;
-
-    await updateDebt(
-      liveDebt.id,
-      {
-        paidAmount: nextPaid,
-        paymentHistory: nextHistory,
-        settled: stillSettled,
-        settledAt: stillSettled ? liveDebt.settledAt : null,
-      },
-      'Abono eliminado',
-    );
-  };
-
   const handleDelete = async () => {
     if (!liveDebt) return;
+    const txIds = new Set(dataset.transactions.map((t) => t.id));
+    const hasLinkedBankTx = liveDebt.paymentHistory.some(
+      (p) => Boolean(p.linkedTransactionId && txIds.has(p.linkedTransactionId)),
+    );
+
     const ok = await confirm({
       title: 'Eliminar deuda',
-      description: `Se eliminará este recordatorio de "${liveDebt.person}".`,
+      description: hasLinkedBankTx
+        ? `Se eliminará la deuda de "${liveDebt.person}". Los movimientos ya registrados en tus bancos o tarjetas se conservarán.`
+        : `Se eliminará la deuda de "${liveDebt.person}".`,
       confirmLabel: 'Eliminar',
       tone: 'danger',
     });
     if (!ok) return;
     await deleteDebt(liveDebt.id);
     onClose();
+    onDeleted?.();
   };
 
   const remaining = liveDebt ? getDebtRemaining(liveDebt) : 0;
@@ -217,26 +194,27 @@ export const DebtFormModal: React.FC<DebtFormModalProps> = ({
               >
                 <Trash2 size={16} />
               </button>
-              {!liveDebt.settled && onOpenPayment && remaining > 0 ? (
+              {!liveDebt.settled && onOpenPayment && remaining > 0 && (
                 <button
                   type="button"
                   className="btn btn-secondary"
                   onClick={() => {
                     onClose();
-                    onOpenPayment(liveDebt);
+                    onOpenPayment(liveDebt, false);
                   }}
                 >
                   <Plus size={15} />
                   Abonar
                 </button>
-              ) : (
+              )}
+              {liveDebt.settled && remaining > 0 && (
                 <button
                   type="button"
                   className="btn btn-secondary"
-                  onClick={handleToggleSettled}
+                  onClick={handleReopen}
                 >
-                  {liveDebt.settled ? <RotateCcw size={15} /> : <Check size={15} />}
-                  {liveDebt.settled ? 'Pendiente' : 'Saldada'}
+                  <RotateCcw size={15} />
+                  Pendiente
                 </button>
               )}
             </>
@@ -248,7 +226,7 @@ export const DebtFormModal: React.FC<DebtFormModalProps> = ({
             style={{ flex: 1 }}
             disabled={saving}
           >
-            {saving ? 'Guardando...' : liveDebt ? 'Guardar' : 'Guardar'}
+            {saving ? 'Guardando...' : 'Guardar'}
           </button>
         </>
       }
@@ -366,78 +344,17 @@ export const DebtFormModal: React.FC<DebtFormModalProps> = ({
           />
         </div>
 
-        {/* Partial payment progress & history */}
-        {liveDebt && (liveDebt.paidAmount > 0 || liveDebt.paymentHistory.length > 0) && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <div className="divider" />
-            <div className="kv-list">
-              <div className="kv-row" style={{ padding: '9px 12px' }}>
-                <span className="kv-label">Abonado</span>
-                <span className="kv-value amount text-income" style={{ fontSize: 14.5 }}>
-                  {formatMoney(liveDebt.paidAmount, liveDebt.currency)}
-                </span>
-              </div>
-              <div className="kv-row" style={{ padding: '9px 12px' }}>
-                <span className="kv-label">Pendiente</span>
-                <span className="kv-value amount" style={{ fontSize: 14.5 }}>
-                  {formatMoney(remaining, liveDebt.currency)}
-                </span>
-              </div>
-            </div>
-
-            {liveDebt.paymentHistory.length > 0 && (
-              <div className="auto-panel">
-                <div className="auto-panel-header">
-                  <span className="section-label">
-                    Abonos ({liveDebt.paymentHistory.length})
-                  </span>
-                </div>
-                <div className="auto-list">
-                  {liveDebt.paymentHistory.map((p) => (
-                    <div
-                      key={p.id}
-                      className="auto-row"
-                      style={{ padding: '8px 10px' }}
-                    >
-                      <div className="auto-row-main">
-                        <div className="auto-row-title" style={{ fontSize: 13.5 }}>
-                          {formatMoney(p.amount, liveDebt.currency)}
-                        </div>
-                        <div className="auto-row-meta">
-                          <span>{formatShortDate(p.date)}</span>
-                          {p.note && (
-                            <>
-                              <span>·</span>
-                              <span>{p.note}</span>
-                            </>
-                          )}
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        className="btn-icon"
-                        style={{ width: 32, height: 32 }}
-                        aria-label="Eliminar abono"
-                        onClick={() => void handleDeletePayment(p)}
-                      >
-                        <X size={14} />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {liveDebt && !liveDebt.settled && (
+        {liveDebt && !liveDebt.settled && remaining > 0 && onOpenPayment && (
           <button
             type="button"
             className="btn btn-ghost btn-sm"
-            onClick={handleToggleSettled}
+            onClick={() => {
+              onClose();
+              onOpenPayment(liveDebt, true);
+            }}
           >
             <Check size={14} />
-            Marcar como saldada manualmente
+            Saldar deuda total
           </button>
         )}
 

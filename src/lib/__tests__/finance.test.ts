@@ -635,4 +635,71 @@ describe('format parsing, custom ranges & CSV/JSON export', () => {
     expect(summary.owedToMeUsd).toBe(40.25);
     expect(summary.iOweUsd).toBe(0);
   });
+
+  it('preserves optional bank-link metadata on debt payments in backup round-trip and isolates unlinked payments from bank balances', () => {
+    const bank = makeAccount({ id: 'b1', name: 'Bancolombia', initialBalance: 1_000_000 });
+    const debt: Debt = {
+      id: 'd1',
+      direction: 'owed_to_me',
+      person: 'Juanes',
+      note: 'PS5',
+      currency: 'COP',
+      amount: 2_699_900,
+      paidAmount: 1_000_000,
+      paymentHistory: [
+        {
+          id: 'p-linked',
+          amount: 600_000,
+          date: '2026-12-27',
+          note: 'Transferencia',
+          createdAt: '2026-12-27T11:00:00Z',
+          linkedTransactionId: 'tx-linked',
+          linkedAccountId: 'b1',
+          linkedAccountName: 'Bancolombia',
+        },
+        {
+          id: 'p-debt-only',
+          amount: 400_000,
+          date: '2026-12-26',
+          note: 'Efectivo sin afectar bancos',
+          createdAt: '2026-12-26T10:00:00Z',
+        },
+      ],
+      date: '2026-11-23',
+      settled: false,
+      settledAt: null,
+      createdAt: '2026-11-23T10:00:00Z',
+    };
+
+    // Only the linked abono created a real bank transaction; the unlinked one did NOT
+    const txs: Transaction[] = [
+      makeTx({
+        id: 'tx-linked',
+        type: 'income',
+        accountId: 'b1',
+        amount: 600_000,
+        amountCop: 600_000,
+        date: '2026-12-27',
+      }),
+    ];
+
+    const balances = computeAllBalances([bank], txs);
+    expect(balances.get('b1')).toBe(1_600_000);
+
+    const dataset: FinanceDataset = {
+      settings: { defaultUsdRate: 4200, theme: 'system' },
+      accounts: [bank],
+      categories: [],
+      subcategories: [],
+      recurringRules: [],
+      transactions: txs,
+      debts: [debt],
+    };
+
+    const restored = parseBackupJson(buildBackupJson(dataset));
+    expect(restored.debts[0].paymentHistory[0].linkedTransactionId).toBe('tx-linked');
+    expect(restored.debts[0].paymentHistory[0].linkedAccountName).toBe('Bancolombia');
+    expect(restored.debts[0].paymentHistory[1].linkedTransactionId).toBeNull();
+    expect(restored.debts[0].paymentHistory[1].linkedAccountName).toBeNull();
+  });
 });
