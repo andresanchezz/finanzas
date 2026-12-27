@@ -1,0 +1,17 @@
+{
+  "name": "Cuentas — Control Financiero",
+  "short_name": "Cuentas",
+  "description": "Control personal de bancos, tarjetas, gastos y presupuestos en COP y USD.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F6F5F1",
+  "theme_color": "#F6F5F1",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

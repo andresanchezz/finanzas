@@ -1,0 +1,182 @@
+import React, { useMemo, useState } from 'react';
+import { AuthScreen } from './components/AuthScreen';
+import { AccountDetailView } from './components/accounts/AccountDetailView';
+import { AccountFormModal } from './components/accounts/AccountFormModal';
+import { AccountsView } from './components/accounts/AccountsView';
+import { AnalyticsView } from './components/analytics/AnalyticsView';
+import { CategoriesView } from './components/categories/CategoriesView';
+import { BottomNav, type NavTab } from './components/layout/BottomNav';
+import { SettingsView } from './components/settings/SettingsView';
+import {
+  TransactionFormModal,
+  type TransactionModalPreset,
+} from './components/transactions/TransactionFormModal';
+import { AlertBanner } from './components/ui/AlertBanner';
+import { FeedbackProvider } from './context/FeedbackContext';
+import { FinanceProvider, useFinance } from './context/FinanceContext';
+import type {
+  Account,
+  AccountType,
+  RecurringRule,
+  Transaction,
+} from './types/finance';
+
+const AppWorkspace: React.FC = () => {
+  const {
+    isSupabaseReady,
+    authLoading,
+    user,
+    useLocalFallback,
+    dataset,
+    error,
+  } = useFinance();
+
+  const [tab, setTab] = useState<NavTab>('accounts');
+  const [selectedAccountId, setSelectedAccountId] = useState<string | null>(null);
+
+  // Account modal state
+  const [accountModalOpen, setAccountModalOpen] = useState(false);
+  const [editingAccount, setEditingAccount] = useState<Account | null>(null);
+  const [defaultAccountType, setDefaultAccountType] = useState<AccountType>('bank');
+
+  // Transaction / Automatic modal state
+  const [txModalOpen, setTxModalOpen] = useState(false);
+  const [editingTx, setEditingTx] = useState<Transaction | null>(null);
+  const [editingRule, setEditingRule] = useState<RecurringRule | null>(null);
+  const [txPreset, setTxPreset] = useState<TransactionModalPreset | null>(null);
+
+  const selectedAccount = useMemo(
+    () => dataset.accounts.find((a) => a.id === selectedAccountId) ?? null,
+    [dataset.accounts, selectedAccountId],
+  );
+
+  if (authLoading) {
+    return (
+      <div className="app-shell">
+        <div
+          className="app-main"
+          style={{ alignItems: 'center', justifyContent: 'center' }}
+        >
+          <span className="text-muted">Cargando...</span>
+        </div>
+      </div>
+    );
+  }
+
+  const isAuthenticated = isSupabaseReady ? Boolean(user) : useLocalFallback;
+  if (!isAuthenticated) {
+    return <AuthScreen />;
+  }
+
+  const openNewTx = (preset?: TransactionModalPreset) => {
+    setEditingTx(null);
+    setEditingRule(null);
+    setTxPreset(preset ?? null);
+    setTxModalOpen(true);
+  };
+
+  const openEditTx = (tx: Transaction) => {
+    setEditingTx(tx);
+    setEditingRule(null);
+    setTxPreset(null);
+    setTxModalOpen(true);
+  };
+
+  const openEditRule = (rule: RecurringRule) => {
+    setEditingTx(null);
+    setEditingRule(rule);
+    setTxPreset(null);
+    setTxModalOpen(true);
+  };
+
+  const openNewAccount = (type: AccountType) => {
+    setEditingAccount(null);
+    setDefaultAccountType(type);
+    setAccountModalOpen(true);
+  };
+
+  const openEditAccount = (acc: Account) => {
+    setEditingAccount(acc);
+    setDefaultAccountType(acc.type);
+    setAccountModalOpen(true);
+  };
+
+  return (
+    <div className="app-shell">
+      <main className="app-main">
+        {error && <AlertBanner tone="error">{error}</AlertBanner>}
+
+        {tab === 'accounts' &&
+          (selectedAccount ? (
+            <AccountDetailView
+              account={selectedAccount}
+              onBack={() => setSelectedAccountId(null)}
+              onEditAccount={openEditAccount}
+              onNewTransaction={(accountId, extra) =>
+                openNewTx({ accountId, ...extra })
+              }
+              onSelectTransaction={openEditTx}
+              onSelectRule={openEditRule}
+            />
+          ) : (
+            <AccountsView
+              onOpenAccount={(acc) => setSelectedAccountId(acc.id)}
+              onCreateAccount={openNewAccount}
+              onCreateAutomatic={() => openNewTx({ startAsAutomatic: true })}
+              onEditRule={openEditRule}
+            />
+          ))}
+
+        {tab === 'analytics' && (
+          <AnalyticsView
+            onSelectTransaction={openEditTx}
+            onAddOnDate={(dateIso, accountId) =>
+              openNewTx({ date: dateIso, accountId })
+            }
+          />
+        )}
+
+        {tab === 'categories' && <CategoriesView />}
+
+        {tab === 'settings' && <SettingsView />}
+      </main>
+
+      <BottomNav
+        activeTab={tab}
+        onChangeTab={(next) => {
+          setTab(next);
+          if (next !== 'accounts') setSelectedAccountId(null);
+        }}
+        onQuickAdd={() =>
+          openNewTx(selectedAccount ? { accountId: selectedAccount.id } : undefined)
+        }
+      />
+
+      <AccountFormModal
+        open={accountModalOpen}
+        editingAccount={editingAccount}
+        defaultType={defaultAccountType}
+        onClose={() => setAccountModalOpen(false)}
+        onArchived={() => setSelectedAccountId(null)}
+      />
+
+      <TransactionFormModal
+        open={txModalOpen}
+        editingTransaction={editingTx}
+        editingRule={editingRule}
+        preset={txPreset}
+        onClose={() => setTxModalOpen(false)}
+      />
+    </div>
+  );
+};
+
+export const App: React.FC = () => (
+  <FeedbackProvider>
+    <FinanceProvider>
+      <AppWorkspace />
+    </FinanceProvider>
+  </FeedbackProvider>
+);
+
+export default App;
