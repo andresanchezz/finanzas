@@ -3,6 +3,8 @@ import type {
   AccountInput,
   Category,
   CategoryInput,
+  Debt,
+  DebtInput,
   FinanceDataset,
   RecurringRule,
   RecurringRuleInput,
@@ -37,6 +39,10 @@ export interface FinanceRepository {
     patch: Partial<RecurringRuleInput>,
   ): Promise<RecurringRule>;
   deleteRecurringRule(id: string): Promise<void>;
+
+  createDebt(input: DebtInput): Promise<Debt>;
+  updateDebt(id: string, patch: Partial<DebtInput>): Promise<Debt>;
+  deleteDebt(id: string): Promise<void>;
 
   applyDueRecurring(
     transactionsToCreate: TransactionInput[],

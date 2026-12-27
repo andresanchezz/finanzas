@@ -5,6 +5,7 @@ import { AccountFormModal } from './components/accounts/AccountFormModal';
 import { AccountsView } from './components/accounts/AccountsView';
 import { AnalyticsView } from './components/analytics/AnalyticsView';
 import { CategoriesView } from './components/categories/CategoriesView';
+import { DebtFormModal } from './components/debts/DebtFormModal';
 import { BottomNav, type NavTab } from './components/layout/BottomNav';
 import { SettingsView } from './components/settings/SettingsView';
 import {
@@ -17,6 +18,7 @@ import { FinanceProvider, useFinance } from './context/FinanceContext';
 import type {
   Account,
   AccountType,
+  Debt,
   RecurringRule,
   Transaction,
 } from './types/finance';
@@ -43,6 +45,10 @@ const AppWorkspace: React.FC = () => {
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
   const [editingRule, setEditingRule] = useState<RecurringRule | null>(null);
   const [txPreset, setTxPreset] = useState<TransactionModalPreset | null>(null);
+
+  // Debt modal state
+  const [debtModalOpen, setDebtModalOpen] = useState(false);
+  const [editingDebt, setEditingDebt] = useState<Debt | null>(null);
 
   const selectedAccount = useMemo(
     () => dataset.accounts.find((a) => a.id === selectedAccountId) ?? null,
@@ -122,6 +128,14 @@ const AppWorkspace: React.FC = () => {
               onCreateAccount={openNewAccount}
               onCreateAutomatic={() => openNewTx({ startAsAutomatic: true })}
               onEditRule={openEditRule}
+              onCreateDebt={() => {
+                setEditingDebt(null);
+                setDebtModalOpen(true);
+              }}
+              onEditDebt={(debt) => {
+                setEditingDebt(debt);
+                setDebtModalOpen(true);
+              }}
             />
           ))}
 
@@ -164,6 +178,12 @@ const AppWorkspace: React.FC = () => {
         editingRule={editingRule}
         preset={txPreset}
         onClose={() => setTxModalOpen(false)}
+      />
+
+      <DebtFormModal
+        open={debtModalOpen}
+        editingDebt={editingDebt}
+        onClose={() => setDebtModalOpen(false)}
       />
     </div>
   );

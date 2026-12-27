@@ -95,6 +95,21 @@ create table if not exists public.transactions (
   created_at timestamptz not null default now()
 );
 
+-- 7. Deudas (recordatorios breves de "Me deben" / "Debo", aparte de saldos bancarios)
+create table if not exists public.debts (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  direction text not null check (direction in ('owed_to_me', 'i_owe')),
+  person text not null,
+  note text not null default '',
+  currency text not null default 'COP' check (currency in ('COP', 'USD')),
+  amount numeric(18, 2) not null check (amount > 0),
+  date date not null default current_date,
+  settled boolean not null default false,
+  settled_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
 -- Índices para consultas rápidas
 create index if not exists idx_accounts_user on public.accounts (user_id, archived, sort_order);
 create index if not exists idx_categories_user on public.categories (user_id, type, archived, sort_order);
@@ -103,6 +118,7 @@ create index if not exists idx_recurring_user_next on public.recurring_rules (us
 create index if not exists idx_transactions_user_date on public.transactions (user_id, date desc, created_at desc);
 create index if not exists idx_transactions_account on public.transactions (user_id, account_id, date desc);
 create index if not exists idx_transactions_dest_account on public.transactions (user_id, destination_account_id, date desc);
+create index if not exists idx_debts_user on public.debts (user_id, settled, created_at desc);
 
 -- Evita duplicación de movimientos automáticos si la app se abre en 2 dispositivos a la vez
 create unique index if not exists idx_transactions_recurring_unique
@@ -116,6 +132,7 @@ alter table public.categories enable row level security;
 alter table public.subcategories enable row level security;
 alter table public.recurring_rules enable row level security;
 alter table public.transactions enable row level security;
+alter table public.debts enable row level security;
 
 -- Políticas de acceso: cada usuario solo lee y escribe sus propios registros
 drop policy if exists "user_settings_own" on public.user_settings;
@@ -140,6 +157,10 @@ create policy "recurring_rules_own" on public.recurring_rules
 
 drop policy if exists "transactions_own" on public.transactions;
 create policy "transactions_own" on public.transactions
+  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+drop policy if exists "debts_own" on public.debts;
+create policy "debts_own" on public.debts
   for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
 notify pgrst, 'reload schema';

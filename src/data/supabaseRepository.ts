@@ -4,6 +4,8 @@ import type {
   AccountInput,
   Category,
   CategoryInput,
+  Debt,
+  DebtInput,
   FinanceDataset,
   RecurringRule,
   RecurringRuleInput,
@@ -114,6 +116,21 @@ function mapTransaction(r: Row): Transaction {
   };
 }
 
+function mapDebt(r: Row): Debt {
+  return {
+    id: String(r.id),
+    direction: r.direction as Debt['direction'],
+    person: String(r.person),
+    note: String(r.note ?? ''),
+    currency: r.currency as Debt['currency'],
+    amount: toNum(r.amount),
+    date: String(r.date),
+    settled: Boolean(r.settled),
+    settledAt: r.settled_at ? String(r.settled_at) : null,
+    createdAt: String(r.created_at),
+  };
+}
+
 function txInputToRow(userId: string, input: TransactionInput) {
   return {
     user_id: userId,
@@ -169,43 +186,51 @@ export class SupabaseFinanceRepository implements FinanceRepository {
   }
 
   async loadAll(): Promise<FinanceDataset> {
-    const [settingsRes, accRes, catRes, subRes, ruleRes, txRes] = await Promise.all([
-      this.client
-        .from('user_settings')
-        .select('*')
-        .eq('user_id', this.userId)
-        .maybeSingle(),
-      this.client
-        .from('accounts')
-        .select('*')
-        .eq('user_id', this.userId)
-        .order('sort_order', { ascending: true })
-        .order('created_at', { ascending: true }),
-      this.client
-        .from('categories')
-        .select('*')
-        .eq('user_id', this.userId)
-        .order('sort_order', { ascending: true })
-        .order('created_at', { ascending: true }),
-      this.client
-        .from('subcategories')
-        .select('*')
-        .eq('user_id', this.userId)
-        .order('created_at', { ascending: true }),
-      this.client
-        .from('recurring_rules')
-        .select('*')
-        .eq('user_id', this.userId)
-        .order('created_at', { ascending: true }),
-      this.client
-        .from('transactions')
-        .select('*')
-        .eq('user_id', this.userId)
-        .order('date', { ascending: false })
-        .order('created_at', { ascending: false }),
-    ]);
+    const [settingsRes, accRes, catRes, subRes, ruleRes, txRes, debtRes] =
+      await Promise.all([
+        this.client
+          .from('user_settings')
+          .select('*')
+          .eq('user_id', this.userId)
+          .maybeSingle(),
+        this.client
+          .from('accounts')
+          .select('*')
+          .eq('user_id', this.userId)
+          .order('sort_order', { ascending: true })
+          .order('created_at', { ascending: true }),
+        this.client
+          .from('categories')
+          .select('*')
+          .eq('user_id', this.userId)
+          .order('sort_order', { ascending: true })
+          .order('created_at', { ascending: true }),
+        this.client
+          .from('subcategories')
+          .select('*')
+          .eq('user_id', this.userId)
+          .order('created_at', { ascending: true }),
+        this.client
+          .from('recurring_rules')
+          .select('*')
+          .eq('user_id', this.userId)
+          .order('created_at', { ascending: true }),
+        this.client
+          .from('transactions')
+          .select('*')
+          .eq('user_id', this.userId)
+          .order('date', { ascending: false })
+          .order('created_at', { ascending: false }),
+        this.client
+          .from('debts')
+          .select('*')
+          .eq('user_id', this.userId)
+          .order('settled', { ascending: true })
+          .order('date', { ascending: false })
+          .order('created_at', { ascending: false }),
+      ]);
 
-    for (const res of [settingsRes, accRes, catRes, subRes, ruleRes, txRes]) {
+    for (const res of [settingsRes, accRes, catRes, subRes, ruleRes, txRes, debtRes]) {
       if (res.error) throw new Error(res.error.message);
     }
 
@@ -227,6 +252,7 @@ export class SupabaseFinanceRepository implements FinanceRepository {
       subcategories: ((subRes.data ?? []) as Row[]).map(mapSubcategory),
       recurringRules: ((ruleRes.data ?? []) as Row[]).map(mapRecurringRule),
       transactions: ((txRes.data ?? []) as Row[]).map(mapTransaction),
+      debts: ((debtRes.data ?? []) as Row[]).map(mapDebt),
     };
   }
 
@@ -530,6 +556,57 @@ export class SupabaseFinanceRepository implements FinanceRepository {
     if (error) throw new Error(error.message);
   }
 
+  async createDebt(input: DebtInput): Promise<Debt> {
+    const { data, error } = await this.client
+      .from('debts')
+      .insert({
+        user_id: this.userId,
+        direction: input.direction,
+        person: input.person,
+        note: input.note,
+        currency: input.currency,
+        amount: input.amount,
+        date: input.date,
+        settled: input.settled,
+        settled_at: input.settledAt,
+      })
+      .select('*')
+      .single();
+    if (error) throw new Error(error.message);
+    return mapDebt(data as Row);
+  }
+
+  async updateDebt(id: string, patch: Partial<DebtInput>): Promise<Debt> {
+    const row: Record<string, unknown> = {};
+    if (patch.direction !== undefined) row.direction = patch.direction;
+    if (patch.person !== undefined) row.person = patch.person;
+    if (patch.note !== undefined) row.note = patch.note;
+    if (patch.currency !== undefined) row.currency = patch.currency;
+    if (patch.amount !== undefined) row.amount = patch.amount;
+    if (patch.date !== undefined) row.date = patch.date;
+    if (patch.settled !== undefined) row.settled = patch.settled;
+    if (patch.settledAt !== undefined) row.settled_at = patch.settledAt;
+
+    const { data, error } = await this.client
+      .from('debts')
+      .update(row)
+      .eq('id', id)
+      .eq('user_id', this.userId)
+      .select('*')
+      .single();
+    if (error) throw new Error(error.message);
+    return mapDebt(data as Row);
+  }
+
+  async deleteDebt(id: string): Promise<void> {
+    const { error } = await this.client
+      .from('debts')
+      .delete()
+      .eq('id', id)
+      .eq('user_id', this.userId);
+    if (error) throw new Error(error.message);
+  }
+
   async applyDueRecurring(
     transactionsToCreate: TransactionInput[],
     ruleUpdates: Array<{ id: string; nextRunDate: string }>,
@@ -564,6 +641,7 @@ export class SupabaseFinanceRepository implements FinanceRepository {
   async restoreBackup(dataset: FinanceDataset): Promise<FinanceDataset> {
     // Delete in FK-safe order for current user
     for (const table of [
+      'debts',
       'transactions',
       'recurring_rules',
       'subcategories',
@@ -642,6 +720,25 @@ export class SupabaseFinanceRepository implements FinanceRepository {
           id: t.id,
           ...txInputToRow(this.userId, t),
           created_at: t.createdAt,
+        })),
+      );
+      if (error) throw new Error(error.message);
+    }
+
+    if (dataset.debts && dataset.debts.length > 0) {
+      const { error } = await this.client.from('debts').insert(
+        dataset.debts.map((d) => ({
+          id: d.id,
+          user_id: this.userId,
+          direction: d.direction,
+          person: d.person,
+          note: d.note,
+          currency: d.currency,
+          amount: d.amount,
+          date: d.date,
+          settled: d.settled,
+          settled_at: d.settledAt,
+          created_at: d.createdAt,
         })),
       );
       if (error) throw new Error(error.message);

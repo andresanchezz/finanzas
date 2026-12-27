@@ -2,6 +2,7 @@ import type {
   Account,
   Category,
   Currency,
+  Debt,
   PeriodKind,
   Subcategory,
   Transaction,
@@ -24,12 +25,21 @@ export interface PortfolioSummary {
   banksCop: number;
   banksUsd: number;
   hasUsdAccounts: boolean;
+  hasUsdCreditCards: boolean;
   creditCardsCop: number; // typically <= 0
   creditCardsUsd: number; // typically <= 0
   creditCardsDebtCop: number; // >= 0
   creditCardsDebtUsd: number; // >= 0
   netWorthCop: number;
   netWorthUsd: number;
+}
+
+export interface DebtsSummary {
+  owedToMeCop: number;
+  iOweCop: number;
+  owedToMeUsd: number;
+  iOweUsd: number;
+  pendingCount: number;
 }
 
 export interface AccountPeriodTotals {
@@ -266,6 +276,7 @@ export function computePortfolioSummary(
   let creditCardsCop = 0;
   let creditCardsUsd = 0;
   let hasUsdAccounts = false;
+  let hasUsdCreditCards = false;
 
   for (const acc of accounts) {
     if (acc.archived) continue;
@@ -275,6 +286,7 @@ export function computePortfolioSummary(
       if (acc.type === 'bank') {
         banksUsd += native;
       } else {
+        hasUsdCreditCards = true;
         creditCardsUsd += native;
       }
     } else if (acc.type === 'bank') {
@@ -293,12 +305,42 @@ export function computePortfolioSummary(
     banksCop: roundedBanksCop,
     banksUsd: roundedBanksUsd,
     hasUsdAccounts,
+    hasUsdCreditCards,
     creditCardsCop: roundedCardsCop,
     creditCardsUsd: roundedCardsUsd,
     creditCardsDebtCop: roundMoney(Math.max(0, -roundedCardsCop), 'COP'),
     creditCardsDebtUsd: roundMoney(Math.max(0, -roundedCardsUsd), 'USD'),
     netWorthCop: roundMoney(roundedBanksCop + roundedCardsCop, 'COP'),
     netWorthUsd: roundMoney(roundedBanksUsd + roundedCardsUsd, 'USD'),
+  };
+}
+
+export function computeDebtsSummary(debts: Debt[]): DebtsSummary {
+  let owedToMeCop = 0;
+  let iOweCop = 0;
+  let owedToMeUsd = 0;
+  let iOweUsd = 0;
+  let pendingCount = 0;
+
+  for (const d of debts) {
+    if (d.settled) continue;
+    pendingCount += 1;
+    if (d.currency === 'USD') {
+      if (d.direction === 'owed_to_me') owedToMeUsd += d.amount;
+      else iOweUsd += d.amount;
+    } else if (d.direction === 'owed_to_me') {
+      owedToMeCop += d.amount;
+    } else {
+      iOweCop += d.amount;
+    }
+  }
+
+  return {
+    owedToMeCop: roundMoney(owedToMeCop, 'COP'),
+    iOweCop: roundMoney(iOweCop, 'COP'),
+    owedToMeUsd: roundMoney(owedToMeUsd, 'USD'),
+    iOweUsd: roundMoney(iOweUsd, 'USD'),
+    pendingCount,
   };
 }
 

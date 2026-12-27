@@ -113,6 +113,7 @@ export function parseBackupJson(rawText: string): FinanceDataset {
     subcategories: d.subcategories,
     recurringRules: d.recurringRules,
     transactions: d.transactions,
+    debts: Array.isArray(d.debts) ? d.debts : [],
   };
 }
 

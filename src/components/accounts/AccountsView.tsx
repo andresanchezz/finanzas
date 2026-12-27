@@ -3,7 +3,8 @@ import { ChevronDown, ChevronUp, CreditCard, Landmark, Plus } from 'lucide-react
 import { useFinance } from '../../context/FinanceContext';
 import { computeUsdStagedBasis, type UsdStagedBasis } from '../../lib/finance';
 import { formatMoney } from '../../lib/format';
-import type { Account, AccountType, RecurringRule } from '../../types/finance';
+import type { Account, AccountType, Debt, RecurringRule } from '../../types/finance';
+import { DebtsSection } from '../debts/DebtsSection';
 import { AutomaticsSection } from '../transactions/AutomaticsSection';
 import { AccountCard } from './AccountCard';
 
@@ -12,6 +13,8 @@ interface AccountsViewProps {
   onCreateAccount: (type: AccountType) => void;
   onCreateAutomatic: () => void;
   onEditRule: (rule: RecurringRule) => void;
+  onCreateDebt: () => void;
+  onEditDebt: (debt: Debt) => void;
 }
 
 export const AccountsView: React.FC<AccountsViewProps> = ({
@@ -19,6 +22,8 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
   onCreateAccount,
   onCreateAutomatic,
   onEditRule,
+  onCreateDebt,
+  onEditDebt,
 }) => {
   const { dataset, balances, portfolio } = useFinance();
   const [showArchived, setShowArchived] = useState(false);
@@ -118,6 +123,62 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
         </div>
       </section>
 
+      {/* Separate USD Balance Summary below COP (100% apart, shown when USD accounts exist) */}
+      {portfolio.hasUsdAccounts && (
+        <section className="kv-list" aria-label="Resumen total en dólares">
+          <div className="kv-row is-primary">
+            <span className="kv-label">
+              {portfolio.hasUsdCreditCards ? 'Neto real (USD)' : 'Balance total (USD)'}
+            </span>
+            <div className="kv-value-col">
+              <div
+                className={`kv-value amount ${
+                  portfolio.netWorthUsd < 0 ? 'text-expense' : ''
+                }`}
+              >
+                {formatMoney(portfolio.netWorthUsd, 'USD')}
+              </div>
+            </div>
+          </div>
+
+          {portfolio.hasUsdCreditCards && (
+            <>
+              <div className="kv-row">
+                <span className="kv-label">En bancos (USD)</span>
+                <div className="kv-value-col">
+                  <div className="kv-value amount">
+                    {formatMoney(portfolio.banksUsd, 'USD')}
+                  </div>
+                </div>
+              </div>
+
+              <div className="kv-row">
+                <span className="kv-label">
+                  {portfolio.creditCardsUsd > 0
+                    ? 'Saldo a favor tarjetas (USD)'
+                    : 'Deuda tarjetas (USD)'}
+                </span>
+                <div className="kv-value-col">
+                  <div
+                    className={`kv-value amount ${
+                      portfolio.creditCardsUsd < 0
+                        ? 'text-expense'
+                        : portfolio.creditCardsUsd > 0
+                          ? 'text-income'
+                          : ''
+                    }`}
+                  >
+                    {formatMoney(portfolio.creditCardsUsd, 'USD', {
+                      showSign: portfolio.creditCardsUsd > 0,
+                    })}
+                  </div>
+                </div>
+              </div>
+            </>
+          )}
+        </section>
+      )}
+
       {/* Fixed Automatics Block right above accounts list */}
       <AutomaticsSection
         rules={dataset.recurringRules}
@@ -197,6 +258,9 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
           </div>
         )}
       </section>
+
+      {/* Debts (brief reminders, completely separate from bank/card balances) */}
+      <DebtsSection onAdd={onCreateDebt} onSelectDebt={onEditDebt} />
 
       {/* Archived Accounts toggle if any exist */}
       {archived.length > 0 && (

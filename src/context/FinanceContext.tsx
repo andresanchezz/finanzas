@@ -25,6 +25,8 @@ import type {
   AccountInput,
   Category,
   CategoryInput,
+  Debt,
+  DebtInput,
   FinanceDataset,
   RecurringRule,
   RecurringRuleInput,
@@ -44,7 +46,17 @@ const EMPTY_DATASET: FinanceDataset = {
   subcategories: [],
   recurringRules: [],
   transactions: [],
+  debts: [],
 };
+
+function sortDebts(list: Debt[]): Debt[] {
+  return list.slice().sort((a, b) => {
+    if (a.settled !== b.settled) return a.settled ? 1 : -1;
+    return a.date === b.date
+      ? b.createdAt.localeCompare(a.createdAt)
+      : b.date.localeCompare(a.date);
+  });
+}
 
 function tempId(): string {
   return `temp-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -109,6 +121,9 @@ interface FinanceContextValue {
   ) => Promise<RecurringRule>;
   deleteRecurringRule: (id: string) => Promise<void>;
   runRecurringRuleNow: (rule: RecurringRule) => Promise<void>;
+  createDebt: (input: DebtInput) => Promise<Debt>;
+  updateDebt: (id: string, patch: Partial<DebtInput>) => Promise<Debt>;
+  deleteDebt: (id: string) => Promise<void>;
   restoreBackup: (backup: FinanceDataset, successMessage?: string) => Promise<void>;
 }
 
@@ -799,6 +814,116 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     [createTransaction],
   );
 
+  const createDebt = useCallback(
+    async (input: DebtInput) => {
+      const r = requireRepo();
+      const optimistic: Debt = {
+        ...input,
+        id: tempId(),
+        createdAt: new Date().toISOString(),
+      };
+      setDataset((prev) => ({
+        ...prev,
+        debts: sortDebts([optimistic, ...prev.debts]),
+      }));
+      showToast('Deuda guardada', 'success');
+
+      try {
+        const created = await r.createDebt(input);
+        setDataset((prev) => ({
+          ...prev,
+          debts: sortDebts(
+            prev.debts.map((d) => (d.id === optimistic.id ? created : d)),
+          ),
+        }));
+        return created;
+      } catch (err) {
+        setDataset((prev) => ({
+          ...prev,
+          debts: prev.debts.filter((d) => d.id !== optimistic.id),
+        }));
+        showToast(
+          err instanceof Error ? err.message : 'No se pudo guardar la deuda',
+          'error',
+        );
+        throw err;
+      }
+    },
+    [requireRepo, showToast],
+  );
+
+  const updateDebt = useCallback(
+    async (id: string, patch: Partial<DebtInput>) => {
+      const r = requireRepo();
+      const previous = datasetRef.current.debts.find((d) => d.id === id);
+      if (!previous) throw new Error('Deuda no encontrada');
+
+      setDataset((prev) => ({
+        ...prev,
+        debts: sortDebts(
+          prev.debts.map((d) => (d.id === id ? { ...d, ...patch } : d)),
+        ),
+      }));
+      showToast(
+        patch.settled === true
+          ? 'Marcada como saldada'
+          : patch.settled === false
+            ? 'Marcada como pendiente'
+            : 'Deuda actualizada',
+        'success',
+      );
+
+      try {
+        const updated = await r.updateDebt(id, patch);
+        setDataset((prev) => ({
+          ...prev,
+          debts: sortDebts(prev.debts.map((d) => (d.id === id ? updated : d))),
+        }));
+        return updated;
+      } catch (err) {
+        setDataset((prev) => ({
+          ...prev,
+          debts: sortDebts(prev.debts.map((d) => (d.id === id ? previous : d))),
+        }));
+        showToast(
+          err instanceof Error ? err.message : 'No se pudo actualizar la deuda',
+          'error',
+        );
+        throw err;
+      }
+    },
+    [requireRepo, showToast],
+  );
+
+  const deleteDebt = useCallback(
+    async (id: string) => {
+      const r = requireRepo();
+      const previous = datasetRef.current.debts.find((d) => d.id === id);
+      if (!previous) return;
+
+      setDataset((prev) => ({
+        ...prev,
+        debts: prev.debts.filter((d) => d.id !== id),
+      }));
+      showToast('Deuda eliminada');
+
+      try {
+        await r.deleteDebt(id);
+      } catch (err) {
+        setDataset((prev) => ({
+          ...prev,
+          debts: sortDebts([previous, ...prev.debts]),
+        }));
+        showToast(
+          err instanceof Error ? err.message : 'No se pudo eliminar la deuda',
+          'error',
+        );
+        throw err;
+      }
+    },
+    [requireRepo, showToast],
+  );
+
   const restoreBackup = useCallback(
     async (
       backup: FinanceDataset,
@@ -859,6 +984,9 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     updateRecurringRule,
     deleteRecurringRule,
     runRecurringRuleNow,
+    createDebt,
+    updateDebt,
+    deleteDebt,
     restoreBackup,
   };
 

@@ -3,6 +3,7 @@ import { buildBackupJson, buildReadableCsv, parseBackupJson } from '../export';
 import {
   computeAllBalances,
   computeCustomRangeStats,
+  computeDebtsSummary,
   computeGlobalPeriodStats,
   computePortfolioSummary,
   computeUsdStagedBasis,
@@ -18,6 +19,7 @@ import { advanceRuleDate, collectDueAutomaticTransactions } from '../recurring';
 import type {
   Account,
   Category,
+  Debt,
   FinanceDataset,
   RecurringRule,
   Subcategory,
@@ -488,6 +490,7 @@ describe('format parsing, custom ranges & CSV/JSON export', () => {
           amountCop: 15_000,
         }),
       ],
+      debts: [],
     };
 
     const csv = buildReadableCsv(dataset);
@@ -498,5 +501,66 @@ describe('format parsing, custom ranges & CSV/JSON export', () => {
     const restored = parseBackupJson(buildBackupJson(dataset));
     expect(restored.accounts[0].name).toBe('Nequi');
     expect(restored.settings.theme).toBe('dark');
+    expect(restored.debts).toEqual([]);
+  });
+
+  it('summarizes pending debts separately by direction and currency without counting settled debts', () => {
+    const debts: Debt[] = [
+      {
+        id: 'd1',
+        direction: 'owed_to_me',
+        person: 'Juan',
+        note: 'Almuerzo',
+        currency: 'COP',
+        amount: 45_500.5,
+        date: '2026-12-20',
+        settled: false,
+        settledAt: null,
+        createdAt: '2026-12-20T10:00:00Z',
+      },
+      {
+        id: 'd2',
+        direction: 'i_owe',
+        person: 'Mamá',
+        note: 'Préstamo',
+        currency: 'COP',
+        amount: 200_000,
+        date: '2026-12-21',
+        settled: false,
+        settledAt: null,
+        createdAt: '2026-12-21T10:00:00Z',
+      },
+      {
+        id: 'd3',
+        direction: 'owed_to_me',
+        person: 'Carlos',
+        note: 'Hotel',
+        currency: 'USD',
+        amount: 60.25,
+        date: '2026-12-22',
+        settled: false,
+        settledAt: null,
+        createdAt: '2026-12-22T10:00:00Z',
+      },
+      {
+        id: 'd4',
+        direction: 'i_owe',
+        person: 'Ana',
+        note: 'Ya pagado',
+        currency: 'COP',
+        amount: 90_000,
+        date: '2026-12-10',
+        settled: true,
+        settledAt: '2026-12-15T10:00:00Z',
+        createdAt: '2026-12-10T10:00:00Z',
+      },
+    ];
+
+    const summary = computeDebtsSummary(debts);
+    expect(summary.pendingCount).toBe(3);
+    expect(summary.owedToMeCop).toBe(45_500.5);
+    expect(summary.iOweCop).toBe(200_000);
+    expect(summary.owedToMeUsd).toBe(60.25);
+    expect(summary.iOweUsd).toBe(0);
   });
 });

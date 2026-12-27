@@ -2,6 +2,7 @@ export type Currency = 'COP' | 'USD';
 export type AccountType = 'bank' | 'credit_card';
 export type CategoryType = 'expense' | 'income';
 export type TransactionType = 'expense' | 'income' | 'transfer';
+export type DebtDirection = 'owed_to_me' | 'i_owe';
 export type RecurrenceFrequency = 'weekly' | 'biweekly' | 'monthly';
 export type ThemePreference = 'light' | 'dark' | 'system';
 export type PeriodKind = 'week' | 'month' | 'year';
@@ -100,6 +101,20 @@ export interface Transaction {
   createdAt: string;
 }
 
+export interface Debt {
+  id: string;
+  direction: DebtDirection;
+  person: string;
+  note: string;
+  currency: Currency;
+  amount: number;
+  /** YYYY-MM-DD */
+  date: string;
+  settled: boolean;
+  settledAt: string | null;
+  createdAt: string;
+}
+
 export interface FinanceDataset {
   settings: UserSettings;
   accounts: Account[];
@@ -107,6 +122,7 @@ export interface FinanceDataset {
   subcategories: Subcategory[];
   recurringRules: RecurringRule[];
   transactions: Transaction[];
+  debts: Debt[];
 }
 
 export interface BackupPayload {
@@ -120,3 +136,4 @@ export type CategoryInput = Omit<Category, 'id' | 'createdAt'>;
 export type SubcategoryInput = Omit<Subcategory, 'id' | 'createdAt'>;
 export type RecurringRuleInput = Omit<RecurringRule, 'id' | 'createdAt'>;
 export type TransactionInput = Omit<Transaction, 'id' | 'createdAt'>;
+export type DebtInput = Omit<Debt, 'id' | 'createdAt'>;
