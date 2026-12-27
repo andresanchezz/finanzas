@@ -120,7 +120,7 @@ export const TransactionFormModal: React.FC<TransactionFormModalProps> = ({
       activeAccounts.find((a) => a.id !== defaultAccId)?.id ??
       '';
     const defaultRate = preset?.exchangeRate
-      ? formatTypingCop(String(Math.round(preset.exchangeRate)))
+      ? formatInputInitial(preset.exchangeRate, 'COP')
       : '';
 
     if (editingTransaction) {
@@ -142,9 +142,7 @@ export const TransactionFormModal: React.FC<TransactionFormModalProps> = ({
       setDate(tx.date);
       setAmountRaw(formatInputInitial(tx.amount, tx.currency));
       setRateRaw(
-        tx.exchangeRate
-          ? formatTypingCop(String(Math.round(tx.exchangeRate)))
-          : '',
+        tx.exchangeRate ? formatInputInitial(tx.exchangeRate, 'COP') : '',
       );
       setCustomDestRaw(
         isCross && dstAcc && tx.destinationAmount !== null
@@ -176,9 +174,7 @@ export const TransactionFormModal: React.FC<TransactionFormModalProps> = ({
       setDate(r.nextRunDate);
       setAmountRaw(formatInputInitial(r.amount, r.currency));
       setRateRaw(
-        r.exchangeRate
-          ? formatTypingCop(String(Math.round(r.exchangeRate)))
-          : '',
+        r.exchangeRate ? formatInputInitial(r.exchangeRate, 'COP') : '',
       );
       setCustomDestRaw(
         isCross && dstAcc && r.destinationAmount !== null
@@ -258,7 +254,7 @@ export const TransactionFormModal: React.FC<TransactionFormModalProps> = ({
     if (isSourceUsd) {
       return {
         label: 'Equivalente en COP:',
-        value: formatMoney(Math.round(parsedAmount * parsedRate), 'COP'),
+        value: formatMoney(roundMoney(parsedAmount * parsedRate, 'COP'), 'COP'),
         autoDest: null,
       };
     }
@@ -356,8 +352,8 @@ export const TransactionFormModal: React.FC<TransactionFormModalProps> = ({
     const exchangeRate: number | null = needsUsdRate ? parsedRate : null;
     let amountCop =
       sourceAccount.currency === 'USD'
-        ? Math.round(nativeAmount * parsedRate)
-        : Math.round(nativeAmount);
+        ? roundMoney(nativeAmount * parsedRate, 'COP')
+        : roundMoney(nativeAmount, 'COP');
     let destinationAmount: number | null = null;
 
     if (type === 'transfer' && destAccount) {
@@ -381,8 +377,8 @@ export const TransactionFormModal: React.FC<TransactionFormModalProps> = ({
         }
         amountCop =
           sourceAccount.currency === 'COP'
-            ? Math.round(nativeAmount)
-            : Math.round(destinationAmount);
+            ? roundMoney(nativeAmount, 'COP')
+            : roundMoney(destinationAmount, 'COP');
       }
     }
 
@@ -627,8 +623,10 @@ export const TransactionFormModal: React.FC<TransactionFormModalProps> = ({
               <span className="amount-prefix">{isSourceUsd ? 'US$' : '$'}</span>
               <input
                 type="text"
-                inputMode={isSourceUsd ? 'decimal' : 'numeric'}
-                maxLength={isSourceUsd ? 12 : 15}
+                inputMode="decimal"
+                autoComplete="off"
+                spellCheck={false}
+                maxLength={isSourceUsd ? 12 : 18}
                 className="amount-big-input"
                 placeholder={isSourceUsd ? '0.00' : '0'}
                 value={amountRaw}
@@ -726,8 +724,10 @@ export const TransactionFormModal: React.FC<TransactionFormModalProps> = ({
                 <input
                   id="tx-rate"
                   type="text"
-                  inputMode="numeric"
-                  maxLength={9}
+                  inputMode="decimal"
+                  autoComplete="off"
+                  spellCheck={false}
+                  maxLength={12}
                   className="input mono"
                   placeholder="4.200"
                   value={rateRaw}
@@ -751,8 +751,10 @@ export const TransactionFormModal: React.FC<TransactionFormModalProps> = ({
                   <input
                     id="tx-dest-override"
                     type="text"
-                    inputMode={destAccount.currency === 'USD' ? 'decimal' : 'numeric'}
-                    maxLength={destAccount.currency === 'USD' ? 12 : 15}
+                    inputMode="decimal"
+                    autoComplete="off"
+                    spellCheck={false}
+                    maxLength={destAccount.currency === 'USD' ? 12 : 18}
                     className="input mono"
                     placeholder={
                       usdRatePreview?.autoDest !== null &&

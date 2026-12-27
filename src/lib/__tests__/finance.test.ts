@@ -7,7 +7,13 @@ import {
   computePortfolioSummary,
   computeUsdStagedBasis,
 } from '../finance';
-import { formatTypingCop, formatTypingUsd, parseAmountInput } from '../format';
+import {
+  formatInputInitial,
+  formatMoney,
+  formatTypingCop,
+  formatTypingUsd,
+  parseAmountInput,
+} from '../format';
 import { advanceRuleDate, collectDueAutomaticTransactions } from '../recurring';
 import type {
   Account,
@@ -371,18 +377,29 @@ describe('automatic recurring engine', () => {
 });
 
 describe('format parsing, custom ranges & CSV/JSON export', () => {
-  it('parses and formats COP and USD typing inputs while stripping text', () => {
+  it('parses and formats COP (with 2 decimals) and USD typing inputs while stripping text', () => {
     expect(parseAmountInput('1.500.000', false)).toBe(1_500_000);
-    expect(parseAmountInput('45,000', false)).toBe(45_000);
+    expect(parseAmountInput('124.500,16', false)).toBe(124_500.16);
+    expect(parseAmountInput('124500,16', false)).toBe(124_500.16);
     expect(parseAmountInput('12.50', true)).toBe(12.5);
     expect(parseAmountInput('12,50', true)).toBe(12.5);
     expect(parseAmountInput('4200', true)).toBe(4200);
 
     expect(formatTypingCop('abc150000xyz')).toBe('150.000');
+    expect(formatTypingCop('124500,16')).toBe('124.500,16');
+    expect(formatTypingCop('124500,169')).toBe('124.500,16');
+    expect(formatTypingCop('124.500.')).toBe('124.500,');
+    // Backspace on thousand separator must not turn into decimal
+    expect(formatTypingCop('124.50')).toBe('12.450');
     expect(formatTypingCop('4200')).toBe('4.200');
     expect(formatTypingCop('0012000')).toBe('12.000');
     expect(formatTypingCop('solo texto')).toBe('');
     expect(formatTypingCop('1234567890123456', 12)).toBe('123.456.789.012');
+
+    expect(formatInputInitial(124_500.16, 'COP')).toBe('124.500,16');
+    expect(formatInputInitial(124_500, 'COP')).toBe('124.500');
+    expect(formatMoney(124_500.16, 'COP')).toBe('$ 124.500,16');
+    expect(formatMoney(124_500, 'COP')).toBe('$ 124.500');
 
     expect(formatTypingUsd('abc1250,559')).toBe('1250.55');
     expect(formatTypingUsd('1250.')).toBe('1250.');

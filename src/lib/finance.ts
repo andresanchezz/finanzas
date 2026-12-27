@@ -110,7 +110,7 @@ export function computeUsdStagedBasis(
 ): UsdStagedBasis {
   if (account.currency !== 'USD') {
     const bal = computeAccountBalance(account, transactions);
-    return { usdBalance: bal, copBasis: Math.round(bal), weightedAvgRate: null };
+    return { usdBalance: bal, copBasis: roundMoney(bal, 'COP'), weightedAvgRate: null };
   }
 
   let usdBalance = account.initialBalance;
@@ -187,12 +187,12 @@ export function computeUsdStagedBasis(
   }
 
   const roundedUsd = roundMoney(usdBalance, 'USD');
-  const roundedCop = Math.abs(roundedUsd) < 0.005 ? 0 : Math.round(copBasis);
+  const roundedCop = Math.abs(roundedUsd) < 0.005 ? 0 : roundMoney(copBasis, 'COP');
   const avgRate =
     Math.abs(roundedUsd) >= 0.01 && roundedCop !== 0
-      ? Math.round(Math.abs(roundedCop / roundedUsd))
+      ? roundMoney(Math.abs(roundedCop / roundedUsd), 'COP')
       : account.initialExchangeRate
-        ? Math.round(account.initialExchangeRate)
+        ? roundMoney(account.initialExchangeRate, 'COP')
         : null;
 
   return {
@@ -284,18 +284,20 @@ export function computePortfolioSummary(
     }
   }
 
+  const roundedBanksCop = roundMoney(banksCop, 'COP');
+  const roundedCardsCop = roundMoney(creditCardsCop, 'COP');
   const roundedBanksUsd = roundMoney(banksUsd, 'USD');
   const roundedCardsUsd = roundMoney(creditCardsUsd, 'USD');
 
   return {
-    banksCop: Math.round(banksCop),
+    banksCop: roundedBanksCop,
     banksUsd: roundedBanksUsd,
     hasUsdAccounts,
-    creditCardsCop: Math.round(creditCardsCop),
+    creditCardsCop: roundedCardsCop,
     creditCardsUsd: roundedCardsUsd,
-    creditCardsDebtCop: Math.round(Math.max(0, -creditCardsCop)),
+    creditCardsDebtCop: roundMoney(Math.max(0, -roundedCardsCop), 'COP'),
     creditCardsDebtUsd: roundMoney(Math.max(0, -roundedCardsUsd), 'USD'),
-    netWorthCop: Math.round(banksCop + creditCardsCop),
+    netWorthCop: roundMoney(roundedBanksCop + roundedCardsCop, 'COP'),
     netWorthUsd: roundMoney(roundedBanksUsd + roundedCardsUsd, 'USD'),
   };
 }

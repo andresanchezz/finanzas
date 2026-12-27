@@ -67,7 +67,7 @@ export function buildReadableCsv(
         subcategory?.name ?? '',
         tx.description,
         tx.currency,
-        tx.currency === 'COP' ? Math.round(signedAmount) : Number(signedAmount.toFixed(2)),
+        Number(signedAmount.toFixed(2)),
         destAccount ? destAccount.currency : '',
         tx.destinationAmount !== null ? tx.destinationAmount : '',
         tx.exchangeRate !== null ? tx.exchangeRate : '',

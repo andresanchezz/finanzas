@@ -9,6 +9,7 @@ import {
   formatTypingCop,
   formatTypingUsd,
   parseAmountInput,
+  roundMoney,
 } from '../../lib/format';
 import type { Account, AccountType, Currency } from '../../types/finance';
 import { AlertBanner } from '../ui/AlertBanner';
@@ -66,7 +67,7 @@ export const AccountFormModal: React.FC<AccountFormModalProps> = ({
       setInitialRaw(formatInputInitial(shownInitial, editingAccount.currency));
       setInitialRateRaw(
         editingAccount.initialExchangeRate
-          ? formatTypingCop(String(Math.round(editingAccount.initialExchangeRate)))
+          ? formatInputInitial(editingAccount.initialExchangeRate, 'COP')
           : '',
       );
       setColor(editingAccount.color);
@@ -290,8 +291,10 @@ export const AccountFormModal: React.FC<AccountFormModalProps> = ({
           <input
             id="acc-initial"
             type="text"
-            inputMode={currency === 'USD' ? 'decimal' : 'numeric'}
-            maxLength={currency === 'USD' ? 12 : 15}
+            inputMode="decimal"
+            autoComplete="off"
+            spellCheck={false}
+            maxLength={currency === 'USD' ? 12 : 18}
             className="input mono"
             placeholder={currency === 'USD' ? '0.00' : '0'}
             value={initialRaw}
@@ -324,8 +327,10 @@ export const AccountFormModal: React.FC<AccountFormModalProps> = ({
               <input
                 id="acc-usd-rate"
                 type="text"
-                inputMode="numeric"
-                maxLength={9}
+                inputMode="decimal"
+                autoComplete="off"
+                spellCheck={false}
+                maxLength={12}
                 className="input mono"
                 placeholder="4.200"
                 value={initialRateRaw}
@@ -338,7 +343,7 @@ export const AccountFormModal: React.FC<AccountFormModalProps> = ({
               <div className="row-between" style={{ fontSize: 13 }}>
                 <span className="text-secondary">Equivalente inicial en COP:</span>
                 <strong className="mono">
-                  {formatMoney(Math.round(parsedInitial * parsedRate), 'COP')}
+                  {formatMoney(roundMoney(parsedInitial * parsedRate, 'COP'), 'COP')}
                 </strong>
               </div>
             )}

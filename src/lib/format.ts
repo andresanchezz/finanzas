@@ -1,8 +1,13 @@
 import type { Currency } from '../types/finance';
 
-const copFormatter = new Intl.NumberFormat('es-CO', {
+const copIntFormatter = new Intl.NumberFormat('es-CO', {
   maximumFractionDigits: 0,
   minimumFractionDigits: 0,
+});
+
+const copDecFormatter = new Intl.NumberFormat('es-CO', {
+  maximumFractionDigits: 2,
+  minimumFractionDigits: 2,
 });
 
 const usdFormatter = new Intl.NumberFormat('en-US', {
@@ -10,9 +15,16 @@ const usdFormatter = new Intl.NumberFormat('en-US', {
   maximumFractionDigits: 2,
 });
 
-export function roundMoney(value: number, currency: Currency): number {
+export function roundMoney(value: number, _currency?: Currency): number {
   if (!Number.isFinite(value)) return 0;
-  return currency === 'COP' ? Math.round(value) : Math.round(value * 100) / 100;
+  const rounded = Math.round((value + Number.EPSILON) * 100) / 100;
+  return Object.is(rounded, -0) ? 0 : rounded;
+}
+
+function formatCopNumber(absValue: number): string {
+  const rounded = roundMoney(absValue, 'COP');
+  const hasCents = Math.abs(rounded - Math.trunc(rounded)) >= 0.005;
+  return hasCents ? copDecFormatter.format(rounded) : copIntFormatter.format(Math.round(rounded));
 }
 
 export function formatMoney(
@@ -20,7 +32,7 @@ export function formatMoney(
   currency: Currency,
   options?: { showSign?: boolean; compact?: boolean },
 ): string {
-  const safe = Number.isFinite(amount) ? amount : 0;
+  const safe = Number.isFinite(amount) ? roundMoney(amount, currency) : 0;
   const isNegative = safe < 0;
   const abs = Math.abs(safe);
   const sign = isNegative ? '-' : options?.showSign && safe > 0 ? '+' : '';
@@ -40,78 +52,108 @@ export function formatMoney(
   if (currency === 'USD') {
     return `${sign}US$ ${usdFormatter.format(abs)}`;
   }
-  return `${sign}$ ${copFormatter.format(Math.round(abs))}`;
+  return `${sign}$ ${formatCopNumber(abs)}`;
 }
 
 export function formatRate(rate: number): string {
-  const safe = Number.isFinite(rate) ? rate : 0;
-  return `$ ${copFormatter.format(Math.round(safe))}`;
+  const safe = Number.isFinite(rate) ? Math.abs(rate) : 0;
+  return `$ ${formatCopNumber(safe)}`;
 }
 
 /**
- * Parses numeric input cleanly for COP (integers, dots/commas as thousand separators)
- * and USD / rates (allows decimals with '.' or ',').
+ * Parses a COP-formatted string where '.' is thousand separator and ',' is decimal separator
+ * (e.g. "124.500,16" -> 124500.16, "1.500.000" -> 1500000).
  */
-export function parseAmountInput(raw: string, allowDecimals: boolean): number {
+export function parseCopInput(raw: string): number {
   const cleaned = raw.replace(/[^\d.,]/g, '').trim();
   if (!cleaned) return 0;
 
-  if (!allowDecimals) {
-    const digitsOnly = cleaned.replace(/[.,]/g, '');
-    const parsed = Number(digitsOnly);
-    return Number.isFinite(parsed) ? parsed : 0;
+  const commaIdx = cleaned.indexOf(',');
+  if (commaIdx !== -1) {
+    const intPart = cleaned.slice(0, commaIdx).replace(/\D/g, '') || '0';
+    const decPart = cleaned.slice(commaIdx + 1).replace(/\D/g, '').slice(0, 2);
+    const parsed = Number(decPart ? `${intPart}.${decPart}` : intPart);
+    return Number.isFinite(parsed) ? roundMoney(parsed, 'COP') : 0;
   }
 
-  const lastDot = cleaned.lastIndexOf('.');
-  const lastComma = cleaned.lastIndexOf(',');
-  const sepIndex = Math.max(lastDot, lastComma);
-
-  if (sepIndex === -1) {
-    const parsed = Number(cleaned);
-    return Number.isFinite(parsed) ? parsed : 0;
-  }
-
-  const decimalsPart = cleaned.slice(sepIndex + 1);
-  // Treat separator as decimal if 1-4 digits follow and it's not a pure thousand group with >1 sep
-  const countDots = (cleaned.match(/\./g) || []).length;
-  const countCommas = (cleaned.match(/,/g) || []).length;
-  const isSingleSep = countDots + countCommas === 1;
-
-  if (decimalsPart.length <= 2 || (decimalsPart.length <= 4 && (!isSingleSep || decimalsPart.length !== 3))) {
-    const intPart = cleaned.slice(0, sepIndex).replace(/[.,]/g, '');
-    const parsed = Number(`${intPart || '0'}.${decimalsPart}`);
-    return Number.isFinite(parsed) ? parsed : 0;
-  }
-
-  const digitsOnly = cleaned.replace(/[.,]/g, '');
+  const digitsOnly = cleaned.replace(/\D/g, '');
   const parsed = Number(digitsOnly);
-  return Number.isFinite(parsed) ? parsed : 0;
+  return Number.isFinite(parsed) ? roundMoney(parsed, 'COP') : 0;
+}
+
+/**
+ * Parses a USD numeric string where '.' or ',' is decimal separator (e.g. "1250.50" -> 1250.5).
+ */
+export function parseUsdInput(raw: string): number {
+  const normalized = raw.replace(/,/g, '.').replace(/[^\d.]/g, '').trim();
+  if (!normalized) return 0;
+  const firstDot = normalized.indexOf('.');
+  if (firstDot === -1) {
+    const parsed = Number(normalized);
+    return Number.isFinite(parsed) ? roundMoney(parsed, 'USD') : 0;
+  }
+  const intPart = normalized.slice(0, firstDot).replace(/\D/g, '') || '0';
+  const decPart = normalized.slice(firstDot + 1).replace(/\D/g, '').slice(0, 2);
+  const parsed = Number(decPart ? `${intPart}.${decPart}` : intPart);
+  return Number.isFinite(parsed) ? roundMoney(parsed, 'USD') : 0;
+}
+
+/**
+ * Backwards-compatible parser by currency mode.
+ */
+export function parseAmountInput(raw: string, isUsd: boolean): number {
+  return isUsd ? parseUsdInput(raw) : parseCopInput(raw);
 }
 
 export function formatInputInitial(amount: number, currency: Currency): string {
   if (!Number.isFinite(amount) || amount === 0) return '';
+  const rounded = roundMoney(Math.abs(amount), currency);
   if (currency === 'COP') {
-    return formatTypingCop(String(Math.round(amount)));
+    const hasCents = Math.abs(rounded - Math.trunc(rounded)) >= 0.005;
+    const raw = hasCents ? rounded.toFixed(2).replace('.', ',') : String(Math.round(rounded));
+    return formatTypingCop(raw);
   }
-  return formatTypingUsd(Number(amount.toFixed(2)).toString());
+  return formatTypingUsd(Number(rounded.toFixed(2)).toString());
 }
 
 /**
- * Strips all non-numeric characters and formats integer COP live with dot separators (e.g. 1.500.000).
- * Clamps to 12 digits max (999.999.999.999) to prevent numeric precision overflow.
+ * Strips all letters/symbols and formats COP live with '.' thousands and ',' up to 2 decimals
+ * (e.g. "124500,16" -> "124.500,16"). Also converts a newly typed trailing '.' to ',' so
+ * English iOS decimal keyboards work smoothly without breaking Backspace on thousand dots.
  */
-export function formatTypingCop(raw: string, maxDigits = 12): string {
-  const digits = raw
-    .replace(/\D/g, '')
+export function formatTypingCop(raw: string, maxIntDigits = 12): string {
+  let cleaned = raw.replace(/[^\d.,]/g, '');
+  if (!cleaned) return '';
+
+  // Support keyboards where the decimal key types '.' at the end of the input
+  if (!cleaned.includes(',') && cleaned.endsWith('.')) {
+    cleaned = `${cleaned.slice(0, -1)},`;
+  }
+
+  const commaIdx = cleaned.indexOf(',');
+  if (commaIdx === -1) {
+    const digits = cleaned
+      .replace(/\D/g, '')
+      .replace(/^0+(?=\d)/, '')
+      .slice(0, maxIntDigits);
+    if (!digits) return '';
+    return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  }
+
+  const intRaw = cleaned.slice(0, commaIdx).replace(/\D/g, '');
+  const intDigits = (intRaw || '0')
     .replace(/^0+(?=\d)/, '')
-    .slice(0, maxDigits);
-  if (!digits) return '';
-  return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    .slice(0, maxIntDigits);
+  const decDigits = cleaned
+    .slice(commaIdx + 1)
+    .replace(/\D/g, '')
+    .slice(0, 2);
+  const formattedInt = intDigits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return `${formattedInt},${decDigits}`;
 }
 
 /**
  * Strips all letters/symbols and keeps clean USD numeric input with at most 2 decimals (e.g. 1250.50).
- * Clamps integer part to 9 digits max to prevent overflow.
  */
 export function formatTypingUsd(raw: string, maxIntDigits = 9): string {
   const normalized = raw.replace(/,/g, '.').replace(/[^\d.]/g, '');

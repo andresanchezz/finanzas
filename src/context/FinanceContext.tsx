@@ -17,6 +17,7 @@ import {
   computePortfolioSummary,
   type PortfolioSummary,
 } from '../lib/finance';
+import { roundMoney } from '../lib/format';
 import { collectDueAutomaticTransactions } from '../lib/recurring';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import type {
@@ -771,10 +772,10 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       const today = todayIso();
       const amountCop =
         rule.currency === 'USD' && rule.exchangeRate
-          ? Math.round(rule.amount * rule.exchangeRate)
+          ? roundMoney(rule.amount * rule.exchangeRate, 'COP')
           : rule.currency === 'COP'
-            ? Math.round(rule.amount)
-            : Math.round(rule.amountCop || 0);
+            ? roundMoney(rule.amount, 'COP')
+            : roundMoney(rule.amountCop || 0, 'COP');
 
       await createTransaction({
         type: rule.type,
