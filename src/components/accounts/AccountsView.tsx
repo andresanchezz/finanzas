@@ -15,6 +15,7 @@ interface AccountsViewProps {
   onEditRule: (rule: RecurringRule) => void;
   onCreateDebt: () => void;
   onEditDebt: (debt: Debt) => void;
+  onAddDebtPayment: (debt: Debt) => void;
 }
 
 export const AccountsView: React.FC<AccountsViewProps> = ({
@@ -24,6 +25,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
   onEditRule,
   onCreateDebt,
   onEditDebt,
+  onAddDebtPayment,
 }) => {
   const { dataset, balances, portfolio } = useFinance();
   const [showArchived, setShowArchived] = useState(false);
@@ -260,7 +262,11 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
       </section>
 
       {/* Debts (brief reminders, completely separate from bank/card balances) */}
-      <DebtsSection onAdd={onCreateDebt} onSelectDebt={onEditDebt} />
+      <DebtsSection
+        onAdd={onCreateDebt}
+        onSelectDebt={onEditDebt}
+        onAddPayment={onAddDebtPayment}
+      />
 
       {/* Archived Accounts toggle if any exist */}
       {archived.length > 0 && (

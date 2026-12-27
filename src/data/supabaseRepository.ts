@@ -117,6 +117,18 @@ function mapTransaction(r: Row): Transaction {
 }
 
 function mapDebt(r: Row): Debt {
+  const rawHistory = Array.isArray(r.payment_history) ? r.payment_history : [];
+  const paymentHistory = rawHistory
+    .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+    .map((item) => ({
+      id: String(item.id ?? ''),
+      amount: toNum(item.amount),
+      date: String(item.date ?? ''),
+      note: String(item.note ?? ''),
+      createdAt: String(item.createdAt ?? ''),
+    }))
+    .filter((p) => p.amount > 0);
+
   return {
     id: String(r.id),
     direction: r.direction as Debt['direction'],
@@ -124,6 +136,8 @@ function mapDebt(r: Row): Debt {
     note: String(r.note ?? ''),
     currency: r.currency as Debt['currency'],
     amount: toNum(r.amount),
+    paidAmount: toNum(r.paid_amount, 0),
+    paymentHistory,
     date: String(r.date),
     settled: Boolean(r.settled),
     settledAt: r.settled_at ? String(r.settled_at) : null,
@@ -566,6 +580,8 @@ export class SupabaseFinanceRepository implements FinanceRepository {
         note: input.note,
         currency: input.currency,
         amount: input.amount,
+        paid_amount: input.paidAmount,
+        payment_history: input.paymentHistory,
         date: input.date,
         settled: input.settled,
         settled_at: input.settledAt,
@@ -583,6 +599,8 @@ export class SupabaseFinanceRepository implements FinanceRepository {
     if (patch.note !== undefined) row.note = patch.note;
     if (patch.currency !== undefined) row.currency = patch.currency;
     if (patch.amount !== undefined) row.amount = patch.amount;
+    if (patch.paidAmount !== undefined) row.paid_amount = patch.paidAmount;
+    if (patch.paymentHistory !== undefined) row.payment_history = patch.paymentHistory;
     if (patch.date !== undefined) row.date = patch.date;
     if (patch.settled !== undefined) row.settled = patch.settled;
     if (patch.settledAt !== undefined) row.settled_at = patch.settledAt;
@@ -735,6 +753,8 @@ export class SupabaseFinanceRepository implements FinanceRepository {
           note: d.note,
           currency: d.currency,
           amount: d.amount,
+          paid_amount: d.paidAmount ?? 0,
+          payment_history: d.paymentHistory ?? [],
           date: d.date,
           settled: d.settled,
           settled_at: d.settledAt,

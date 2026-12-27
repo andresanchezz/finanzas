@@ -376,6 +376,10 @@ export function computePortfolioSummary(
   };
 }
 
+export function getDebtRemaining(debt: Pick<Debt, 'amount' | 'paidAmount' | 'currency'>): number {
+  return roundMoney(Math.max(0, debt.amount - (debt.paidAmount || 0)), debt.currency);
+}
+
 export function computeDebtsSummary(debts: Debt[]): DebtsSummary {
   let owedToMeCop = 0;
   let iOweCop = 0;
@@ -385,14 +389,16 @@ export function computeDebtsSummary(debts: Debt[]): DebtsSummary {
 
   for (const d of debts) {
     if (d.settled) continue;
+    const remaining = getDebtRemaining(d);
+    if (remaining <= 0) continue;
     pendingCount += 1;
     if (d.currency === 'USD') {
-      if (d.direction === 'owed_to_me') owedToMeUsd += d.amount;
-      else iOweUsd += d.amount;
+      if (d.direction === 'owed_to_me') owedToMeUsd += remaining;
+      else iOweUsd += remaining;
     } else if (d.direction === 'owed_to_me') {
-      owedToMeCop += d.amount;
+      owedToMeCop += remaining;
     } else {
-      iOweCop += d.amount;
+      iOweCop += remaining;
     }
   }
 

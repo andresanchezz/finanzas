@@ -220,12 +220,19 @@ export const AccountDetailView: React.FC<AccountDetailViewProps> = ({
         {isUsd && usdBasis && usdBasis.copBasis !== 0 && (
           <div
             className="mono"
-            style={{ fontSize: 13, marginTop: 5, color: 'rgba(255,255,255,0.88)' }}
+            style={{
+              fontSize: 13,
+              marginTop: 6,
+              color: 'rgba(255,255,255,0.88)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 2,
+            }}
           >
-            Costo real: {formatMoney(usdBasis.copBasis, 'COP')}
-            {usdBasis.weightedAvgRate
-              ? ` · tasa efectiva ${formatRate(usdBasis.weightedAvgRate)}`
-              : ''}
+            <div>Costo real: {formatMoney(usdBasis.copBasis, 'COP')}</div>
+            {usdBasis.weightedAvgRate && (
+              <div>Tasa efectiva: {formatRate(usdBasis.weightedAvgRate)}</div>
+            )}
           </div>
         )}
       </section>

@@ -101,6 +101,14 @@ export interface Transaction {
   createdAt: string;
 }
 
+export interface DebtPayment {
+  id: string;
+  amount: number;
+  date: string;
+  note: string;
+  createdAt: string;
+}
+
 export interface Debt {
   id: string;
   direction: DebtDirection;
@@ -108,6 +116,8 @@ export interface Debt {
   note: string;
   currency: Currency;
   amount: number;
+  paidAmount: number;
+  paymentHistory: DebtPayment[];
   /** YYYY-MM-DD */
   date: string;
   settled: boolean;

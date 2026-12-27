@@ -104,6 +104,8 @@ create table if not exists public.debts (
   note text not null default '',
   currency text not null default 'COP' check (currency in ('COP', 'USD')),
   amount numeric(18, 2) not null check (amount > 0),
+  paid_amount numeric(18, 2) not null default 0 check (paid_amount >= 0),
+  payment_history jsonb not null default '[]'::jsonb,
   date date not null default current_date,
   settled boolean not null default false,
   settled_at timestamptz,

@@ -560,19 +560,29 @@ describe('format parsing, custom ranges & CSV/JSON export', () => {
     expect(restored.debts).toEqual([]);
   });
 
-  it('summarizes pending debts separately by direction and currency without counting settled debts', () => {
+  it('summarizes pending debts using remaining balance after partial payments', () => {
     const debts: Debt[] = [
       {
         id: 'd1',
         direction: 'owed_to_me',
-        person: 'Juan',
-        note: 'Almuerzo',
+        person: 'Juanes',
+        note: 'PS5',
         currency: 'COP',
-        amount: 45_500.5,
-        date: '2026-12-20',
+        amount: 2_699_900,
+        paidAmount: 1_000_000,
+        paymentHistory: [
+          {
+            id: 'p1',
+            amount: 1_000_000,
+            date: '2026-12-27',
+            note: 'Primer abono',
+            createdAt: '2026-12-27T10:00:00Z',
+          },
+        ],
+        date: '2026-11-23',
         settled: false,
         settledAt: null,
-        createdAt: '2026-12-20T10:00:00Z',
+        createdAt: '2026-11-23T10:00:00Z',
       },
       {
         id: 'd2',
@@ -581,6 +591,8 @@ describe('format parsing, custom ranges & CSV/JSON export', () => {
         note: 'Préstamo',
         currency: 'COP',
         amount: 200_000,
+        paidAmount: 0,
+        paymentHistory: [],
         date: '2026-12-21',
         settled: false,
         settledAt: null,
@@ -593,6 +605,8 @@ describe('format parsing, custom ranges & CSV/JSON export', () => {
         note: 'Hotel',
         currency: 'USD',
         amount: 60.25,
+        paidAmount: 20,
+        paymentHistory: [],
         date: '2026-12-22',
         settled: false,
         settledAt: null,
@@ -605,6 +619,8 @@ describe('format parsing, custom ranges & CSV/JSON export', () => {
         note: 'Ya pagado',
         currency: 'COP',
         amount: 90_000,
+        paidAmount: 90_000,
+        paymentHistory: [],
         date: '2026-12-10',
         settled: true,
         settledAt: '2026-12-15T10:00:00Z',
@@ -614,9 +630,9 @@ describe('format parsing, custom ranges & CSV/JSON export', () => {
 
     const summary = computeDebtsSummary(debts);
     expect(summary.pendingCount).toBe(3);
-    expect(summary.owedToMeCop).toBe(45_500.5);
+    expect(summary.owedToMeCop).toBe(1_699_900);
     expect(summary.iOweCop).toBe(200_000);
-    expect(summary.owedToMeUsd).toBe(60.25);
+    expect(summary.owedToMeUsd).toBe(40.25);
     expect(summary.iOweUsd).toBe(0);
   });
 });

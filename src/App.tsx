@@ -6,6 +6,7 @@ import { AccountsView } from './components/accounts/AccountsView';
 import { AnalyticsView } from './components/analytics/AnalyticsView';
 import { CategoriesView } from './components/categories/CategoriesView';
 import { DebtFormModal } from './components/debts/DebtFormModal';
+import { DebtPaymentModal } from './components/debts/DebtPaymentModal';
 import { BottomNav, type NavTab } from './components/layout/BottomNav';
 import { SettingsView } from './components/settings/SettingsView';
 import {
@@ -46,9 +47,15 @@ const AppWorkspace: React.FC = () => {
   const [editingRule, setEditingRule] = useState<RecurringRule | null>(null);
   const [txPreset, setTxPreset] = useState<TransactionModalPreset | null>(null);
 
-  // Debt modal state
+  // Debt modals state
   const [debtModalOpen, setDebtModalOpen] = useState(false);
   const [editingDebt, setEditingDebt] = useState<Debt | null>(null);
+  const [paymentDebtId, setPaymentDebtId] = useState<string | null>(null);
+
+  const paymentDebt = useMemo(
+    () => dataset.debts.find((d) => d.id === paymentDebtId) ?? null,
+    [dataset.debts, paymentDebtId],
+  );
 
   const selectedAccount = useMemo(
     () => dataset.accounts.find((a) => a.id === selectedAccountId) ?? null,
@@ -136,6 +143,7 @@ const AppWorkspace: React.FC = () => {
                 setEditingDebt(debt);
                 setDebtModalOpen(true);
               }}
+              onAddDebtPayment={(debt) => setPaymentDebtId(debt.id)}
             />
           ))}
 
@@ -184,6 +192,13 @@ const AppWorkspace: React.FC = () => {
         open={debtModalOpen}
         editingDebt={editingDebt}
         onClose={() => setDebtModalOpen(false)}
+        onOpenPayment={(debt) => setPaymentDebtId(debt.id)}
+      />
+
+      <DebtPaymentModal
+        open={Boolean(paymentDebt)}
+        debt={paymentDebt}
+        onClose={() => setPaymentDebtId(null)}
       />
     </div>
   );

@@ -122,7 +122,7 @@ interface FinanceContextValue {
   deleteRecurringRule: (id: string) => Promise<void>;
   runRecurringRuleNow: (rule: RecurringRule) => Promise<void>;
   createDebt: (input: DebtInput) => Promise<Debt>;
-  updateDebt: (id: string, patch: Partial<DebtInput>) => Promise<Debt>;
+  updateDebt: (id: string, patch: Partial<DebtInput>, toastMessage?: string) => Promise<Debt>;
   deleteDebt: (id: string) => Promise<void>;
   restoreBackup: (backup: FinanceDataset, successMessage?: string) => Promise<void>;
 }
@@ -853,7 +853,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   );
 
   const updateDebt = useCallback(
-    async (id: string, patch: Partial<DebtInput>) => {
+    async (id: string, patch: Partial<DebtInput>, toastMessage?: string) => {
       const r = requireRepo();
       const previous = datasetRef.current.debts.find((d) => d.id === id);
       if (!previous) throw new Error('Deuda no encontrada');
@@ -865,11 +865,12 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         ),
       }));
       showToast(
-        patch.settled === true
-          ? 'Marcada como saldada'
-          : patch.settled === false
-            ? 'Marcada como pendiente'
-            : 'Deuda actualizada',
+        toastMessage ??
+          (patch.settled === true
+            ? 'Marcada como saldada'
+            : patch.settled === false
+              ? 'Marcada como pendiente'
+              : 'Deuda actualizada'),
         'success',
       );
 
