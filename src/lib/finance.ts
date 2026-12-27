@@ -94,6 +94,114 @@ export function isDateInRange(iso: string, range: DateRange): boolean {
   return iso >= range.start && iso <= range.end;
 }
 
+export interface UsdStagedBasis {
+  usdBalance: number;
+  copBasis: number;
+  weightedAvgRate: number | null;
+}
+
+/**
+ * Computes the staged historical COP value and weighted average entry rate
+ * for a USD account using its creation rate and each subsequent deposit/transfer rate.
+ */
+export function computeUsdStagedBasis(
+  account: Account,
+  transactions: Transaction[],
+): UsdStagedBasis {
+  if (account.currency !== 'USD') {
+    const bal = computeAccountBalance(account, transactions);
+    return { usdBalance: bal, copBasis: Math.round(bal), weightedAvgRate: null };
+  }
+
+  let usdBalance = account.initialBalance;
+  let copBasis =
+    account.initialExchangeRate && account.initialExchangeRate > 0
+      ? account.initialBalance * account.initialExchangeRate
+      : 0;
+
+  const chronological = transactions
+    .filter(
+      (tx) => tx.accountId === account.id || tx.destinationAccountId === account.id,
+    )
+    .slice()
+    .sort((a, b) =>
+      a.date === b.date
+        ? a.createdAt.localeCompare(b.createdAt)
+        : a.date.localeCompare(b.date),
+    );
+
+  for (const tx of chronological) {
+    const isIn =
+      (tx.type === 'income' && tx.accountId === account.id) ||
+      (tx.type === 'transfer' && tx.destinationAccountId === account.id);
+    const isOut =
+      (tx.type === 'expense' && tx.accountId === account.id) ||
+      (tx.type === 'transfer' && tx.accountId === account.id);
+
+    if (isIn) {
+      const inUsd =
+        tx.type === 'transfer' ? (tx.destinationAmount ?? tx.amount) : tx.amount;
+      const inCop =
+        tx.amountCop > 0
+          ? tx.amountCop
+          : tx.exchangeRate
+            ? inUsd * tx.exchangeRate
+            : 0;
+
+      if (usdBalance < 0) {
+        const debtUsd = -usdBalance;
+        const payRatio = Math.min(1, inUsd / debtUsd);
+        copBasis -= copBasis * payRatio;
+        const remainingInUsd = Math.max(0, inUsd - debtUsd);
+        usdBalance += inUsd;
+        if (remainingInUsd > 0 && inUsd > 0) {
+          copBasis += inCop * (remainingInUsd / inUsd);
+        }
+      } else {
+        usdBalance += inUsd;
+        copBasis += inCop;
+      }
+    } else if (isOut) {
+      const outUsd = tx.amount;
+      const outCop =
+        tx.amountCop > 0
+          ? tx.amountCop
+          : tx.exchangeRate
+            ? outUsd * tx.exchangeRate
+            : 0;
+
+      if (usdBalance > 0) {
+        if (outUsd <= usdBalance) {
+          copBasis -= (copBasis / usdBalance) * outUsd;
+          usdBalance -= outUsd;
+        } else {
+          const extraDebtUsd = outUsd - usdBalance;
+          usdBalance = -extraDebtUsd;
+          copBasis = -(outCop * (extraDebtUsd / outUsd));
+        }
+      } else {
+        usdBalance -= outUsd;
+        copBasis -= outCop;
+      }
+    }
+  }
+
+  const roundedUsd = roundMoney(usdBalance, 'USD');
+  const roundedCop = Math.abs(roundedUsd) < 0.005 ? 0 : Math.round(copBasis);
+  const avgRate =
+    Math.abs(roundedUsd) >= 0.01 && roundedCop !== 0
+      ? Math.round(Math.abs(roundedCop / roundedUsd))
+      : account.initialExchangeRate
+        ? Math.round(account.initialExchangeRate)
+        : null;
+
+  return {
+    usdBalance: roundedUsd,
+    copBasis: roundedCop,
+    weightedAvgRate: avgRate,
+  };
+}
+
 export function computeAccountBalance(
   account: Account,
   transactions: Transaction[],

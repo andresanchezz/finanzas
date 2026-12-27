@@ -142,7 +142,7 @@ export const TransactionFormModal: React.FC<TransactionFormModalProps> = ({
       setDate(tx.date);
       setAmountRaw(formatInputInitial(tx.amount, tx.currency));
       setRateRaw(
-        isCross && tx.exchangeRate
+        tx.exchangeRate
           ? formatTypingCop(String(Math.round(tx.exchangeRate)))
           : '',
       );
@@ -176,7 +176,7 @@ export const TransactionFormModal: React.FC<TransactionFormModalProps> = ({
       setDate(r.nextRunDate);
       setAmountRaw(formatInputInitial(r.amount, r.currency));
       setRateRaw(
-        isCross && r.exchangeRate
+        r.exchangeRate
           ? formatTypingCop(String(Math.round(r.exchangeRate)))
           : '',
       );
@@ -230,32 +230,43 @@ export const TransactionFormModal: React.FC<TransactionFormModalProps> = ({
   );
 
   const isSourceUsd = sourceAccount?.currency === 'USD';
-  // ONLY ask for exchange rate on cross-currency transfers (COP <-> USD)
   const isCrossCurrencyTransfer =
     type === 'transfer' &&
     Boolean(sourceAccount && destAccount && sourceAccount.currency !== destAccount.currency);
+  const needsUsdRate = isSourceUsd || isCrossCurrencyTransfer;
 
   const parsedAmount = parseAmountInput(amountRaw, isSourceUsd);
   const parsedRate = parseAmountInput(rateRaw, false);
 
-  const crossTransferPreview = useMemo(() => {
-    if (!isCrossCurrencyTransfer || !sourceAccount || !destAccount) return null;
-    if (parsedAmount <= 0 || parsedRate <= 0) return null;
-    const autoDest =
-      sourceAccount.currency === 'COP'
-        ? roundMoney(parsedAmount / parsedRate, 'USD')
-        : roundMoney(parsedAmount * parsedRate, 'COP');
-    const finalDest =
-      customDestRaw.trim() !== ''
-        ? parseAmountInput(customDestRaw, destAccount.currency === 'USD')
-        : autoDest;
-    return {
-      label: `Recibe ${destAccount.name}:`,
-      value: formatMoney(finalDest, destAccount.currency),
-      autoDest,
-    };
+  const usdRatePreview = useMemo(() => {
+    if (!needsUsdRate || parsedAmount <= 0 || parsedRate <= 0) return null;
+    if (isCrossCurrencyTransfer && sourceAccount && destAccount) {
+      const autoDest =
+        sourceAccount.currency === 'COP'
+          ? roundMoney(parsedAmount / parsedRate, 'USD')
+          : roundMoney(parsedAmount * parsedRate, 'COP');
+      const finalDest =
+        customDestRaw.trim() !== ''
+          ? parseAmountInput(customDestRaw, destAccount.currency === 'USD')
+          : autoDest;
+      return {
+        label: `Recibe ${destAccount.name}:`,
+        value: formatMoney(finalDest, destAccount.currency),
+        autoDest,
+      };
+    }
+    if (isSourceUsd) {
+      return {
+        label: 'Equivalente en COP:',
+        value: formatMoney(Math.round(parsedAmount * parsedRate), 'COP'),
+        autoDest: null,
+      };
+    }
+    return null;
   }, [
+    needsUsdRate,
     isCrossCurrencyTransfer,
+    isSourceUsd,
     sourceAccount,
     destAccount,
     parsedAmount,
@@ -324,8 +335,8 @@ export const TransactionFormModal: React.FC<TransactionFormModalProps> = ({
     if (parsedAmount <= 0) {
       throw new Error('Ingresa un monto mayor a cero.');
     }
-    if (isCrossCurrencyTransfer && parsedRate <= 0) {
-      throw new Error('Ingresa la tasa del dólar para la transferencia.');
+    if (needsUsdRate && parsedRate <= 0) {
+      throw new Error('Ingresa la tasa actual del dólar (COP).');
     }
     if (type !== 'transfer' && !categoryId) {
       throw new Error('Selecciona una categoría.');
@@ -342,8 +353,11 @@ export const TransactionFormModal: React.FC<TransactionFormModalProps> = ({
       throw new Error('El monto debe ser mayor a cero.');
     }
 
-    let exchangeRate: number | null = isCrossCurrencyTransfer ? parsedRate : null;
-    let amountCop = sourceAccount.currency === 'COP' ? Math.round(nativeAmount) : 0;
+    const exchangeRate: number | null = needsUsdRate ? parsedRate : null;
+    let amountCop =
+      sourceAccount.currency === 'USD'
+        ? Math.round(nativeAmount * parsedRate)
+        : Math.round(nativeAmount);
     let destinationAmount: number | null = null;
 
     if (type === 'transfer' && destAccount) {
@@ -693,8 +707,8 @@ export const TransactionFormModal: React.FC<TransactionFormModalProps> = ({
             </div>
           )}
 
-          {/* Exchange rate ONLY when transferring between COP and USD */}
-          {isCrossCurrencyTransfer && destAccount && (
+          {/* Exchange rate for USD movements and COP <-> USD transfers */}
+          {needsUsdRate && (
             <div
               className="ledger-box"
               style={{
@@ -722,38 +736,41 @@ export const TransactionFormModal: React.FC<TransactionFormModalProps> = ({
                 />
               </div>
 
-              {crossTransferPreview && (
+              {usdRatePreview && (
                 <div className="row-between" style={{ fontSize: 13.5 }}>
-                  <span className="text-secondary">{crossTransferPreview.label}</span>
-                  <strong className="mono">{crossTransferPreview.value}</strong>
+                  <span className="text-secondary">{usdRatePreview.label}</span>
+                  <strong className="mono">{usdRatePreview.value}</strong>
                 </div>
               )}
 
-              <div className="field">
-                <label className="field-label" htmlFor="tx-dest-override">
-                  <span>Monto exacto en {destAccount.name} (opcional)</span>
-                </label>
-                <input
-                  id="tx-dest-override"
-                  type="text"
-                  inputMode={destAccount.currency === 'USD' ? 'decimal' : 'numeric'}
-                  maxLength={destAccount.currency === 'USD' ? 12 : 15}
-                  className="input mono"
-                  placeholder={
-                    crossTransferPreview
-                      ? `Auto: ${formatInputInitial(crossTransferPreview.autoDest, destAccount.currency)}`
-                      : 'Calculado por la tasa'
-                  }
-                  value={customDestRaw}
-                  onChange={(e) =>
-                    setCustomDestRaw(
-                      destAccount.currency === 'USD'
-                        ? formatTypingUsd(e.target.value)
-                        : formatTypingCop(e.target.value),
-                    )
-                  }
-                />
-              </div>
+              {isCrossCurrencyTransfer && destAccount && (
+                <div className="field">
+                  <label className="field-label" htmlFor="tx-dest-override">
+                    <span>Monto exacto en {destAccount.name} (opcional)</span>
+                  </label>
+                  <input
+                    id="tx-dest-override"
+                    type="text"
+                    inputMode={destAccount.currency === 'USD' ? 'decimal' : 'numeric'}
+                    maxLength={destAccount.currency === 'USD' ? 12 : 15}
+                    className="input mono"
+                    placeholder={
+                      usdRatePreview?.autoDest !== null &&
+                      usdRatePreview?.autoDest !== undefined
+                        ? `Auto: ${formatInputInitial(usdRatePreview.autoDest, destAccount.currency)}`
+                        : 'Calculado por la tasa'
+                    }
+                    value={customDestRaw}
+                    onChange={(e) =>
+                      setCustomDestRaw(
+                        destAccount.currency === 'USD'
+                          ? formatTypingUsd(e.target.value)
+                          : formatTypingCop(e.target.value),
+                      )
+                    }
+                  />
+                </div>
+              )}
             </div>
           )}
 

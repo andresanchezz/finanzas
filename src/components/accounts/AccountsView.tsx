@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { ChevronDown, ChevronUp, CreditCard, Landmark, Plus } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
+import { computeUsdStagedBasis, type UsdStagedBasis } from '../../lib/finance';
 import { formatMoney } from '../../lib/format';
 import type { Account, AccountType, RecurringRule } from '../../types/finance';
 import { AutomaticsSection } from '../transactions/AutomaticsSection';
@@ -26,6 +27,16 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
     () => new Map(dataset.accounts.map((a) => [a.id, a])),
     [dataset.accounts],
   );
+
+  const usdBasisById = useMemo(() => {
+    const map = new Map<string, UsdStagedBasis>();
+    for (const acc of dataset.accounts) {
+      if (acc.currency === 'USD') {
+        map.set(acc.id, computeUsdStagedBasis(acc, dataset.transactions));
+      }
+    }
+    return map;
+  }, [dataset.accounts, dataset.transactions]);
 
   const { banks, creditCards, archived } = useMemo(() => {
     const b: Account[] = [];
@@ -143,6 +154,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                 key={acc.id}
                 account={acc}
                 balance={balances.get(acc.id) ?? acc.initialBalance}
+                usdBasis={usdBasisById.get(acc.id)}
                 onOpen={onOpenAccount}
               />
             ))}
@@ -178,6 +190,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                 key={acc.id}
                 account={acc}
                 balance={balances.get(acc.id) ?? acc.initialBalance}
+                usdBasis={usdBasisById.get(acc.id)}
                 onOpen={onOpenAccount}
               />
             ))}
@@ -203,6 +216,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                   key={acc.id}
                   account={acc}
                   balance={balances.get(acc.id) ?? acc.initialBalance}
+                  usdBasis={usdBasisById.get(acc.id)}
                   onOpen={onOpenAccount}
                 />
               ))}

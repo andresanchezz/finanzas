@@ -806,7 +806,11 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     async (rule: RecurringRule) => {
       const today = todayIso();
       const amountCop =
-        rule.currency === 'COP' ? Math.round(rule.amount) : Math.round(rule.amountCop || 0);
+        rule.currency === 'USD' && rule.exchangeRate
+          ? Math.round(rule.amount * rule.exchangeRate)
+          : rule.currency === 'COP'
+            ? Math.round(rule.amount)
+            : Math.round(rule.amountCop || 0);
 
       await createTransaction({
         type: rule.type,

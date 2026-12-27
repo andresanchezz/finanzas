@@ -57,9 +57,6 @@ export function buildReadableCsv(
 
       const signedAmount =
         tx.type === 'expense' ? -Math.abs(tx.amount) : Math.abs(tx.amount);
-      const isCrossCurrency =
-        tx.type === 'transfer' &&
-        Boolean(account && destAccount && account.currency !== destAccount.currency);
 
       return [
         tx.date,
@@ -73,7 +70,7 @@ export function buildReadableCsv(
         tx.currency === 'COP' ? Math.round(signedAmount) : Number(signedAmount.toFixed(2)),
         destAccount ? destAccount.currency : '',
         tx.destinationAmount !== null ? tx.destinationAmount : '',
-        isCrossCurrency && tx.exchangeRate !== null ? tx.exchangeRate : '',
+        tx.exchangeRate !== null ? tx.exchangeRate : '',
         tx.isAutomatic ? 'Sí' : 'No',
       ].map(escapeCsvCell).join(',');
     });

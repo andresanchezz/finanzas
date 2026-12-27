@@ -15,8 +15,8 @@ import {
   shiftPeriodAnchor,
   todayIso,
 } from '../../lib/dates';
-import { computeAccountPeriodTotals } from '../../lib/finance';
-import { formatMoney } from '../../lib/format';
+import { computeAccountPeriodTotals, computeUsdStagedBasis } from '../../lib/finance';
+import { formatMoney, formatRate } from '../../lib/format';
 import type {
   Account,
   PeriodKind,
@@ -63,6 +63,10 @@ export const AccountDetailView: React.FC<AccountDetailViewProps> = ({
   const balance = balances.get(account.id) ?? account.initialBalance;
   const isCard = account.type === 'credit_card';
   const isUsd = account.currency === 'USD';
+  const usdBasis = useMemo(
+    () => (isUsd ? computeUsdStagedBasis(account, dataset.transactions) : null),
+    [isUsd, account, dataset.transactions],
+  );
 
   const accountsById = useMemo(
     () => new Map(dataset.accounts.map((a) => [a.id, a])),
@@ -213,6 +217,17 @@ export const AccountDetailView: React.FC<AccountDetailViewProps> = ({
         <div className="portfolio-net-value amount" style={{ color: '#FFFFFF' }}>
           {formatMoney(balance, account.currency)}
         </div>
+        {isUsd && usdBasis && usdBasis.copBasis !== 0 && (
+          <div
+            className="mono"
+            style={{ fontSize: 13, marginTop: 5, color: 'rgba(255,255,255,0.88)' }}
+          >
+            {formatMoney(usdBasis.copBasis, 'COP')}
+            {usdBasis.weightedAvgRate
+              ? ` · tasa prom. ${formatRate(usdBasis.weightedAvgRate)}`
+              : ''}
+          </div>
+        )}
       </section>
 
       {/* Period selector & Income/Expense summary */}

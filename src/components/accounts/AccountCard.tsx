@@ -1,17 +1,20 @@
 import React from 'react';
 import { ChevronRight } from 'lucide-react';
-import { formatMoney } from '../../lib/format';
+import type { UsdStagedBasis } from '../../lib/finance';
+import { formatMoney, formatRate } from '../../lib/format';
 import type { Account } from '../../types/finance';
 
 interface AccountCardProps {
   account: Account;
   balance: number;
+  usdBasis?: UsdStagedBasis;
   onOpen: (account: Account) => void;
 }
 
 export const AccountCard: React.FC<AccountCardProps> = ({
   account,
   balance,
+  usdBasis,
   onOpen,
 }) => {
   const isCard = account.type === 'credit_card';
@@ -23,7 +26,9 @@ export const AccountCard: React.FC<AccountCardProps> = ({
       : balance > 0
         ? 'Saldo a favor'
         : null
-    : null;
+    : isUsd && usdBasis?.weightedAvgRate
+      ? `Prom. ${formatRate(usdBasis.weightedAvgRate)}`
+      : null;
 
   return (
     <button
@@ -48,6 +53,11 @@ export const AccountCard: React.FC<AccountCardProps> = ({
             <div className="account-balance amount">
               {formatMoney(balance, account.currency)}
             </div>
+            {isUsd && usdBasis && usdBasis.copBasis !== 0 && (
+              <div className="account-sub mono">
+                {formatMoney(usdBasis.copBasis, 'COP')}
+              </div>
+            )}
           </div>
           <ChevronRight size={17} className="account-card-chevron" />
         </div>

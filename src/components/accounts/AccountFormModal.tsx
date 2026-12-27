@@ -5,6 +5,7 @@ import { useFinance } from '../../context/FinanceContext';
 import { ACCOUNT_COLORS } from '../../data/defaults';
 import {
   formatInputInitial,
+  formatMoney,
   formatTypingCop,
   formatTypingUsd,
   parseAmountInput,
@@ -36,6 +37,7 @@ export const AccountFormModal: React.FC<AccountFormModalProps> = ({
   const [name, setName] = useState('');
   const [currency, setCurrency] = useState<Currency>('COP');
   const [initialRaw, setInitialRaw] = useState('');
+  const [initialRateRaw, setInitialRateRaw] = useState('');
   const [color, setColor] = useState(ACCOUNT_COLORS[0]);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -62,18 +64,25 @@ export const AccountFormModal: React.FC<AccountFormModalProps> = ({
           ? Math.abs(editingAccount.initialBalance)
           : editingAccount.initialBalance;
       setInitialRaw(formatInputInitial(shownInitial, editingAccount.currency));
+      setInitialRateRaw(
+        editingAccount.initialExchangeRate
+          ? formatTypingCop(String(Math.round(editingAccount.initialExchangeRate)))
+          : '',
+      );
       setColor(editingAccount.color);
     } else {
       setType(defaultType);
       setName('');
       setCurrency('COP');
       setInitialRaw('');
+      setInitialRateRaw('');
       const usedIdx = dataset.accounts.length % ACCOUNT_COLORS.length;
       setColor(ACCOUNT_COLORS[usedIdx]);
     }
   }, [open, editingAccount, defaultType, dataset.accounts.length]);
 
   const parsedInitial = parseAmountInput(initialRaw, currency === 'USD');
+  const parsedRate = parseAmountInput(initialRateRaw, false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -102,12 +111,18 @@ export const AccountFormModal: React.FC<AccountFormModalProps> = ({
       return;
     }
 
+    if (effectiveCurrency === 'USD' && parsedRate <= 0) {
+      setError('Ingresa la tasa del dólar en este momento (COP por 1 USD).');
+      return;
+    }
+
     const initialBalance =
       effectiveType === 'credit_card'
         ? parsedInitial > 0
           ? -parsedInitial
           : 0
         : parsedInitial;
+    const initialExchangeRate = effectiveCurrency === 'USD' ? parsedRate : null;
 
     setSaving(true);
     try {
@@ -118,7 +133,7 @@ export const AccountFormModal: React.FC<AccountFormModalProps> = ({
           currency: effectiveCurrency,
           color,
           initialBalance,
-          initialExchangeRate: null,
+          initialExchangeRate,
         });
       } else {
         await createAccount({
@@ -127,7 +142,7 @@ export const AccountFormModal: React.FC<AccountFormModalProps> = ({
           currency: effectiveCurrency,
           color,
           initialBalance,
-          initialExchangeRate: null,
+          initialExchangeRate,
           sortOrder: dataset.accounts.length,
           archived: false,
         });
@@ -256,6 +271,7 @@ export const AccountFormModal: React.FC<AccountFormModalProps> = ({
               onChange={(next) => {
                 setCurrency(next);
                 setInitialRaw('');
+                setInitialRateRaw('');
               }}
               options={[
                 { value: 'COP', label: 'COP (Pesos)' },
@@ -288,6 +304,46 @@ export const AccountFormModal: React.FC<AccountFormModalProps> = ({
             }
           />
         </div>
+
+        {/* Always prompt for exchange rate when creating/editing a USD account */}
+        {currency === 'USD' && (
+          <div
+            className="ledger-box"
+            style={{
+              padding: 11,
+              background: 'var(--surface-alt)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 8,
+            }}
+          >
+            <div className="field">
+              <label className="field-label" htmlFor="acc-usd-rate">
+                <span>Tasa del dólar en este momento (COP) *</span>
+              </label>
+              <input
+                id="acc-usd-rate"
+                type="text"
+                inputMode="numeric"
+                maxLength={9}
+                className="input mono"
+                placeholder="4.200"
+                value={initialRateRaw}
+                onChange={(e) => setInitialRateRaw(formatTypingCop(e.target.value, 7))}
+                required
+              />
+            </div>
+
+            {parsedInitial > 0 && parsedRate > 0 && (
+              <div className="row-between" style={{ fontSize: 13 }}>
+                <span className="text-secondary">Equivalente inicial en COP:</span>
+                <strong className="mono">
+                  {formatMoney(Math.round(parsedInitial * parsedRate), 'COP')}
+                </strong>
+              </div>
+            )}
+          </div>
+        )}
 
         <div className="field">
           <span className="field-label">Color</span>

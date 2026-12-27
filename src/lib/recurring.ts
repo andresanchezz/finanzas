@@ -105,7 +105,11 @@ export function collectDueAutomaticTransactions(
       const key = `${rule.id}::${cursor}`;
       if (!existingKeys.has(key)) {
         const computedCop =
-          rule.currency === 'COP' ? Math.round(rule.amount) : Math.round(rule.amountCop || 0);
+          rule.currency === 'USD' && rule.exchangeRate
+            ? Math.round(rule.amount * rule.exchangeRate)
+            : rule.currency === 'COP'
+              ? Math.round(rule.amount)
+              : Math.round(rule.amountCop || 0);
 
         transactionsToCreate.push({
           type: rule.type,

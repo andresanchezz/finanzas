@@ -94,7 +94,7 @@ export const TransactionRow: React.FC<TransactionRowProps> = ({
     }
   }
 
-  // Only show conversion context on cross-currency transfers (COP <-> USD)
+  // Show rate/COP context on USD movements and cross-currency transfers
   let secondaryText: string | null = null;
   if (
     tx.type === 'transfer' &&
@@ -106,6 +106,8 @@ export const TransactionRow: React.FC<TransactionRowProps> = ({
     secondaryText = isIncomingTransfer
       ? `${formatMoney(tx.amount, srcAccount.currency)}${rateSuffix}`
       : `${formatMoney(tx.destinationAmount ?? tx.amount, dstAccount.currency)}${rateSuffix}`;
+  } else if (displayCurrency === 'USD' && tx.exchangeRate) {
+    secondaryText = `${formatMoney(tx.amountCop, 'COP')} · @ ${formatRate(tx.exchangeRate)}`;
   }
 
   return (

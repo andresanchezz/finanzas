@@ -5,6 +5,7 @@ import {
   computeCustomRangeStats,
   computeGlobalPeriodStats,
   computePortfolioSummary,
+  computeUsdStagedBasis,
 } from '../finance';
 import { formatTypingCop, formatTypingUsd, parseAmountInput } from '../format';
 import { advanceRuleDate, collectDueAutomaticTransactions } from '../recurring';
@@ -146,6 +147,54 @@ describe('finance math & strict currency separation', () => {
     expect(overpaidSummary.banksCop + overpaidSummary.creditCardsCop).toBe(
       overpaidSummary.netWorthCop,
     );
+  });
+
+  it('averages staged USD deposits in COP accurately without mixing USD into COP spending', () => {
+    const usdBank = makeAccount({
+      id: 'b-usd',
+      currency: 'USD',
+      initialBalance: 100,
+      initialExchangeRate: 4000,
+    });
+    const txs: Transaction[] = [
+      // Second stage deposit at higher rate: 100 USD @ 4400
+      makeTx({
+        id: 'd1',
+        type: 'income',
+        accountId: 'b-usd',
+        currency: 'USD',
+        date: '2026-12-05',
+        amount: 100,
+        exchangeRate: 4400,
+        amountCop: 440_000,
+      }),
+      // Spend 100 USD @ 4300 -> leaves 100 USD at weighted avg entry 4200
+      makeTx({
+        id: 'e1',
+        type: 'expense',
+        accountId: 'b-usd',
+        currency: 'USD',
+        date: '2026-12-10',
+        amount: 100,
+        exchangeRate: 4300,
+        amountCop: 430_000,
+      }),
+    ];
+
+    const basis = computeUsdStagedBasis(usdBank, txs);
+    expect(basis.usdBalance).toBe(100);
+    expect(basis.copBasis).toBe(420_000);
+    expect(basis.weightedAvgRate).toBe(4200);
+
+    // COP analytics completely ignores these USD movements
+    const copStats = computeGlobalPeriodStats(txs, [], [], 'month', '2026-12-15', 'COP');
+    expect(copStats.expense).toBe(0);
+    expect(copStats.income).toBe(0);
+
+    // USD analytics shows exact USD amounts
+    const usdStats = computeGlobalPeriodStats(txs, [], [], 'month', '2026-12-15', 'USD');
+    expect(usdStats.expense).toBe(100);
+    expect(usdStats.income).toBe(100);
   });
 
   it('keeps COP and USD period analytics 100% separate and excludes transfers', () => {
