@@ -160,7 +160,6 @@ function ruleInputToRow(userId: string, input: RecurringRuleInput) {
 }
 
 export class SupabaseFinanceRepository implements FinanceRepository {
-  readonly mode = 'supabase' as const;
   private readonly client: SupabaseClient;
   private readonly userId: string;
 

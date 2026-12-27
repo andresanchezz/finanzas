@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
-import { Database, Lock, Terminal } from 'lucide-react';
+import { Database, Lock } from 'lucide-react';
 import { useFinance } from '../context/FinanceContext';
 import { AlertBanner } from './ui/AlertBanner';
 
 export const AuthScreen: React.FC = () => {
-  const { isSupabaseReady, signIn, enableLocalFallback } = useFinance();
+  const { isSupabaseReady, signIn } = useFinance();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -37,20 +37,13 @@ export const AuthScreen: React.FC = () => {
         <div className="auth-card">
           <div className="row-gap">
             <Database size={18} />
-            <strong>Conectar Supabase</strong>
+            <strong>Falta configurar Supabase</strong>
           </div>
-          <AlertBanner tone="info">
-            Configura <code>VITE_SUPABASE_URL</code> y{' '}
-            <code>VITE_SUPABASE_PUBLISHABLE_KEY</code> en <code>.env</code>.
+          <AlertBanner tone="error">
+            Agrega <code>VITE_SUPABASE_URL</code> y{' '}
+            <code>VITE_SUPABASE_PUBLISHABLE_KEY</code> en tus variables de entorno (
+            <code>.env</code> o Vercel).
           </AlertBanner>
-          <button
-            type="button"
-            className="btn btn-primary btn-full"
-            onClick={enableLocalFallback}
-          >
-            <Terminal size={16} />
-            Continuar en modo local
-          </button>
         </div>
       </div>
     );

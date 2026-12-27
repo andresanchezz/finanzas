@@ -21,13 +21,11 @@ import { SegmentedControl } from '../ui/Controls';
 
 export const SettingsView: React.FC = () => {
   const {
-    mode,
     user,
     dataset,
     updateSettings,
     restoreBackup,
     signOut,
-    disableLocalFallback,
   } = useFinance();
   const { showToast, confirm } = useFeedback();
 
@@ -176,32 +174,17 @@ export const SettingsView: React.FC = () => {
       {/* Supabase Account */}
       <section className="ledger-box" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div className="section-label">Cuenta</div>
-        {mode === 'supabase' ? (
-          <>
-            <AlertBanner tone="success">
-              <strong>{user?.email}</strong>
-            </AlertBanner>
-            <button
-              type="button"
-              className="btn btn-danger btn-full"
-              onClick={() => void handleSignOut()}
-            >
-              <LogOut size={15} />
-              Cerrar sesión
-            </button>
-          </>
-        ) : (
-          <>
-            <AlertBanner tone="warn">Modo local sin Supabase</AlertBanner>
-            <button
-              type="button"
-              className="btn btn-secondary btn-full"
-              onClick={disableLocalFallback}
-            >
-              Conectar Supabase
-            </button>
-          </>
-        )}
+        <AlertBanner tone="success">
+          <strong>{user?.email}</strong>
+        </AlertBanner>
+        <button
+          type="button"
+          className="btn btn-danger btn-full"
+          onClick={() => void handleSignOut()}
+        >
+          <LogOut size={15} />
+          Cerrar sesión
+        </button>
       </section>
     </div>
   );

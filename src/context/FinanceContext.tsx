@@ -9,7 +9,6 @@ import React, {
 } from 'react';
 import type { User } from '@supabase/supabase-js';
 import { DEFAULT_USD_RATE } from '../data/defaults';
-import { LocalFinanceRepository } from '../data/localRepository';
 import type { FinanceRepository } from '../data/repository';
 import { SupabaseFinanceRepository } from '../data/supabaseRepository';
 import { todayIso } from '../lib/dates';
@@ -46,8 +45,6 @@ const EMPTY_DATASET: FinanceDataset = {
   transactions: [],
 };
 
-const LOCAL_MODE_FLAG = 'cuentas_use_local_mode';
-
 function tempId(): string {
   return `temp-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
@@ -78,14 +75,10 @@ function applyThemeToDocument(theme: ThemePreference) {
 }
 
 interface FinanceContextValue {
-  mode: 'supabase' | 'local';
   isSupabaseReady: boolean;
   authLoading: boolean;
   dataLoading: boolean;
   user: User | null;
-  useLocalFallback: boolean;
-  enableLocalFallback: () => void;
-  disableLocalFallback: () => void;
   signIn: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
 
@@ -125,14 +118,6 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [authLoading, setAuthLoading] = useState(isSupabaseConfigured);
   const [dataLoading, setDataLoading] = useState(false);
   const [user, setUser] = useState<User | null>(null);
-  const [useLocalFallback, setUseLocalFallback] = useState<boolean>(() => {
-    if (isSupabaseConfigured) return false;
-    try {
-      return localStorage.getItem(LOCAL_MODE_FLAG) === '1';
-    } catch {
-      return false;
-    }
-  });
   const [dataset, setDataset] = useState<FinanceDataset>(EMPTY_DATASET);
   const datasetRef = useRef<FinanceDataset>(EMPTY_DATASET);
   datasetRef.current = dataset;
@@ -206,11 +191,8 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     if (isSupabaseConfigured && supabase && user) {
       return new SupabaseFinanceRepository(supabase, user.id);
     }
-    if (!isSupabaseConfigured && useLocalFallback) {
-      return new LocalFinanceRepository();
-    }
     return null;
-  }, [user, useLocalFallback]);
+  }, [user]);
 
   const loadAndSync = useCallback(
     async (activeRepo: FinanceRepository) => {
@@ -287,24 +269,6 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setDataset(EMPTY_DATASET);
     showToast('Sesión cerrada');
   }, [showToast]);
-
-  const enableLocalFallback = useCallback(() => {
-    try {
-      localStorage.setItem(LOCAL_MODE_FLAG, '1');
-    } catch {
-      // ignore
-    }
-    setUseLocalFallback(true);
-  }, []);
-
-  const disableLocalFallback = useCallback(() => {
-    try {
-      localStorage.removeItem(LOCAL_MODE_FLAG);
-    } catch {
-      // ignore
-    }
-    setUseLocalFallback(false);
-  }, []);
 
   const reload = useCallback(async () => {
     if (!repo) return;
@@ -869,14 +833,10 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   );
 
   const value: FinanceContextValue = {
-    mode: isSupabaseConfigured ? 'supabase' : 'local',
     isSupabaseReady: isSupabaseConfigured,
     authLoading,
     dataLoading,
     user,
-    useLocalFallback,
-    enableLocalFallback,
-    disableLocalFallback,
     signIn,
     signOut,
     dataset,

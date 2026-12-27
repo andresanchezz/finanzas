@@ -26,7 +26,6 @@ const AppWorkspace: React.FC = () => {
     isSupabaseReady,
     authLoading,
     user,
-    useLocalFallback,
     dataset,
     error,
   } = useFinance();
@@ -63,8 +62,7 @@ const AppWorkspace: React.FC = () => {
     );
   }
 
-  const isAuthenticated = isSupabaseReady ? Boolean(user) : useLocalFallback;
-  if (!isAuthenticated) {
+  if (!isSupabaseReady || !user) {
     return <AuthScreen />;
   }
 

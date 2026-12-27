@@ -14,7 +14,6 @@ import type {
 } from '../types/finance';
 
 export interface FinanceRepository {
-  readonly mode: 'supabase' | 'local';
   loadAll(): Promise<FinanceDataset>;
   seedDefaultCategoriesIfEmpty(dataset: FinanceDataset): Promise<FinanceDataset>;
   saveSettings(settings: UserSettings): Promise<UserSettings>;
