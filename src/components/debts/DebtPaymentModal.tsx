@@ -330,11 +330,7 @@ export const DebtPaymentModal: React.FC<DebtPaymentModalProps> = ({
             id="pay-note"
             type="text"
             className="input"
-            placeholder={
-              prefillFull
-                ? 'Ej. Pago final, transferencia Nequi'
-                : 'Ej. Transferencia Nequi, efectivo'
-            }
+            placeholder="Opcional"
             value={note}
             onChange={(e) => setNote(e.target.value)}
           />

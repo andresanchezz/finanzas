@@ -877,9 +877,7 @@ export const TransactionFormModal: React.FC<TransactionFormModalProps> = ({
               id="tx-desc"
               type="text"
               className="input"
-              placeholder={
-                isAutomatic ? 'Ej. Sueldo, Arriendo' : 'Ej. Almuerzo, Mercado'
-              }
+              placeholder="Opcional"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
             />

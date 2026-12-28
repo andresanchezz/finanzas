@@ -309,7 +309,7 @@ export const DebtFormModal: React.FC<DebtFormModalProps> = ({
             id="debt-person"
             type="text"
             className="input"
-            placeholder="Ej. Juanes, Mamá"
+            placeholder="Nombre"
             value={person}
             onChange={(e) => setPerson(e.target.value)}
             required
@@ -324,7 +324,7 @@ export const DebtFormModal: React.FC<DebtFormModalProps> = ({
             id="debt-note"
             type="text"
             className="input"
-            placeholder="Ej. Almuerzo, TV, PS5"
+            placeholder="Opcional"
             value={note}
             onChange={(e) => setNote(e.target.value)}
           />

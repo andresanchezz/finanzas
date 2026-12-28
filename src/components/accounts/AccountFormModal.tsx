@@ -246,8 +246,8 @@ export const AccountFormModal: React.FC<AccountFormModalProps> = ({
             className="input"
             placeholder={
               type === 'credit_card'
-                ? 'Ej. Visa Bancolombia, Nu'
-                : 'Ej. Bancolombia, Nequi, DollarApp'
+                ? 'Nombre de la tarjeta'
+                : 'Nombre de la cuenta'
             }
             value={name}
             onChange={(e) => setName(e.target.value)}

@@ -160,7 +160,7 @@ export const CategoryFormModal: React.FC<CategoryFormModalProps> = ({
             id="cat-name"
             type="text"
             className="input"
-            placeholder="Ej. Comida, Vivienda, Sueldo"
+            placeholder="Nombre de la categoría"
             value={name}
             onChange={(e) => setName(e.target.value)}
             autoFocus
